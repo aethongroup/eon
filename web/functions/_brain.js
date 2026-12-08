@@ -195,7 +195,10 @@ export async function brain(env, prompt, timeoutMs = BRAIN_TIMEOUT_MS) {
       if (res && res.allowance) allowance = true;
       const wait = res && res.rate_limited && attempt === 0;
       if (!wait) break;
-      const ms = Math.min(Math.max(Number(res.retry_after) * 1000 || 0, 250), 2000);
+      /* Honour the window the upstream asked for, up to 6s. A 2s cap made a 3-4s Groq window look like a dead
+         link, and with the account allocation spent the next links were already dry, so a short throttle reached
+         the person as the daily-limit line (8 Dec, 02:01 UTC). One retry per link either way. */
+      const ms = Math.min(Math.max(Number(res.retry_after) * 1000 || 0, 250), 6000);
       await new Promise(r => setTimeout(r, ms));
     }
   }

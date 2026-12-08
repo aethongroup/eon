@@ -1,6 +1,6 @@
 /* A failover nobody has tested is the part of a chain that fails when it is needed.
  *
- * The chain is Workers AI, then Groq, then Gemini. This test stubs the network and the binding, so it can
+ * The chain is Groq, then Workers AI (two models), then Gemini. This test stubs the network and the binding, so it can
  * make the first link fail on purpose and require the next one's answer, make a link answer 429 and require
  * a retry after its window rather than an immediate failover, and require that no provider name reaches the
  * caller. Every case is a real call to brain(); nothing here reads the source.
@@ -57,6 +57,25 @@ const gemOk = text => jsonRes(200, { candidates: [{ content: { parts: [{ text: J
   if (calls.filter(c => c === 'groq').length !== 2) fails.push('the rate-limited link was called ' + calls.filter(c => c === 'groq').length + ' time(s), expected 2');
   if (calls.includes('gemini')) fails.push('the chain failed over before retrying the rate-limited link');
   if (waited < 900) fails.push('the retry did not wait for the window (' + waited + 'ms)');
+}
+
+// 4. A window longer than two seconds is honoured. A 2s cap made a 4s throttle look like a dead link, and with
+//    the account allocation spent that reached the person as the daily-limit wall (8 Dec, 02:01 UTC).
+{
+  calls.length = 0;
+  let n = 0;
+  const env = { GROQ_KEY: 'k1', AI: { run: async () => { calls.push('ai'); throw new Error('4006: you have used up your daily free allocation'); } } };
+  setNet(async url => {
+    calls.push(/groq/.test(url) ? 'groq' : 'gemini');
+    if (/groq/.test(url)) { n++; return n === 1 ? jsonRes(429, { error: 'rate' }, { 'retry-after': '4' }) : groqOk('answered after a long window'); }
+    return jsonRes(500, {});
+  });
+  const t0 = Date.now();
+  const r = await brain(env, 'prompt');
+  const waited = Date.now() - t0;
+  if (!r.out || r.out.reply !== 'answered after a long window') fails.push('a 4s window was not waited out: ' + JSON.stringify(r));
+  if (calls.includes('ai')) fails.push('the chain moved on to the spent binding instead of waiting out the window: ' + calls.join(','));
+  if (waited < 3900) fails.push('a retry-after of 4 was cut short at ' + waited + 'ms');
 }
 
 // 3. Two 429s on the first link, and the third link answers.

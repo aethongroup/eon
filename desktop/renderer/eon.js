@@ -263,18 +263,26 @@ async function think(payload){payload.lang=lang;
   var d={};try{d=await r.json()}catch(e){}
   if(!r.ok||!d.ok){if(d.error==='anon_limit'||d.error==='daily_limit')toast(d.error==='anon_limit'?L('Daily free limit reached on this network. Sign in for more.','انتهى الحد المجاني لهذا اليوم على هذه الشبكة. سجّل الدخول لتكمل بحد أعلى.'):L('Daily account limit reached','انتهى حد حسابك لهذا اليوم. يعود الحد من جديد بعد منتصف الليل بتوقيت UTC.'));throw new Error(d.error||('http_'+r.status))}
   if(typeof d.extra==='number')setSess(d.extra,d.until);
+  if(typeof d.cap==='number')setCap(d.cap);
   return d.out||{}
 }
 /* A demo session (docs/brain-session-allowance.md) raises the account wall for a fixed window and lapses on its own.
-   The entity's own limit is the number the composer line shows, so the session adds to that too: showing 30 while the
-   account behind it allows 300 would stop a take at the smaller number and look like the entity went quiet. */
+   Two numbers bound a turn: the entity's own limit (a governance knob, 5 to 100) and the account cap the server
+   enforces, which already includes any open session. The smaller one is what the person can actually spend, so the
+   smaller one is what the line shows and what the gate checks. When the account cap was 100 and the entity's limit 30
+   the entity number always bound; now that the account cap is 14 it is the account that binds, and showing 30 while the
+   wall closes at 14 would leave the person reading "14 / 30" at the moment they are refused. */
 function sess(){var s=DB&&DB.session;if(!s||!s.until)return 0;if(Date.parse(s.until)<=Date.now())return 0;return Math.max(0,Number(s.extra)||0)}
 function setSess(extra,until){if(typeof extra!=='number')return;var next={extra:extra,until:until||''};
   if(JSON.stringify(DB.session||{})===JSON.stringify(next))return;DB.session=next;save()}
-async function sessLoad(){try{var r=await fetch('/api/session');var d=await r.json();if(d&&d.ok){setSess(Number(d.extra)||0,d.until||'');render()}}catch(e){}}
+/* the server's effective cap, session included; 0 means "not known yet", and then the entity's own limit stands */
+function srvCap(){return Math.max(0,Number(DB&&DB.cap)||0)}
+function setCap(c){c=Number(c)||0;if(c<1)return;if(Number(DB.cap)===c)return;DB.cap=c;save()}
+function capOf(e){var c=srvCap();return c>0?Math.min(e.limits.daily_calls,c):e.limits.daily_calls}
+async function sessLoad(){try{var r=await fetch('/api/session');var d=await r.json();if(d&&d.ok){setSess(Number(d.extra)||0,d.until||'');setCap(d.cap);render()}}catch(e){}}
 function budget(e){
   var day=new Date().toISOString().slice(0,10);if(!e.usage||e.usage.day!==day)e.usage={day:day,n:0};
-  return e.usage.n<e.limits.daily_calls+sess()
+  return e.usage.n<capOf(e)
 }
 function spend(e){budget(e);e.usage.n++}
 function memPick(e,n){return e.mem.slice(0,n).map(function(m){return {type:m.type,text:m.text}})}
@@ -356,7 +364,7 @@ function shell(inner,route){
 /* ---------- views ---------- */
 var ACC=['#5fe3f7','#38bdf8','#a5f3fc','#7dd3fc','#2dd4bf'];
 function accent(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return ACC[h%ACC.length]}
-function loadOf(e){var d=new Date().toISOString().slice(0,10);return Math.min(100,Math.round((e.usage&&e.usage.day===d?e.usage.n:0)/e.limits.daily_calls*100))}
+function loadOf(e){var d=new Date().toISOString().slice(0,10);return Math.min(100,Math.round((e.usage&&e.usage.day===d?e.usage.n:0)/capOf(e)*100))}
 var BRAIN='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.2a4.8 4.8 0 1 0 4.8 4.8"/></svg>';
 function tagOf(k){k=String(k||'');if(/quarant|fail|denied|block|reject|limit/i.test(k))return [T('WARN'),'warn'];if(/evol|propos|derive|spawn|sign|msg/i.test(k))return [T('TIP'),'tip'];if(/live|chat|think/i.test(k))return [T('LIVE'),'live'];return [T('INFO'),'info']}
 function ring(p,label,val){return '<div class="rg"><div class="ring" style="--p:'+p+'"><b>'+val+'</b></div><span>'+label+'</span></div>'}
@@ -372,7 +380,7 @@ function callsLine(n,cap){n=Number(n)||0;cap=Number(cap)||0;
   return 'طلبات اليوم: <span dir="ltr">'+n+' / '+cap+'</span> '+unit;}
 function vHome(){
   var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
-  var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+e.limits.daily_calls+sess()},0)||1;
+  var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+capOf(e)},0)||1;
   var quar=es.filter(function(e){return e.lifecycle!=='ACTIVE'&&e.lifecycle!=='PAUSED'}).length;
   var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</b><small>'+esc(AT(a.t))+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.','لا شيء هنا بعد. أنشئ أول كيان لك.')+'</div>';
   var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.','لا توجد أحداث بعد.')+'</div>';
@@ -566,7 +574,7 @@ function vEntity(id){
   if(tab==='chat'){
     var can=e.lifecycle==='ACTIVE';
     body='<div class="card"><div class="chat" id="chat">'+(e.chat.slice(-30).map(function(m){return '<div class="m '+(m.role==='user'?'u':'e')+'">'+esc(m.text)+'</div>'}).join('')||'<div class="mu sm">'+L('Say hello. It will remember what matters.','قل مرحباً. سيتذكر ما يهم.')+'</div>')+'</div>'+
-     (can?'<div class="composer"><div class="mu sm cnt">'+callsLine(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0,e.limits.daily_calls+sess())+'</div><div class="row"><input id="cm" placeholder="'+L('Message or task...','رسالة أو مهمة...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send','إرسال')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.','الكيان غير نشط. فعّله من الحوكمة.')+'</div>')+'</div>'
+     (can?'<div class="composer"><div class="mu sm cnt">'+callsLine(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0,capOf(e))+'</div><div class="row"><input id="cm" placeholder="'+L('Message or task...','رسالة أو مهمة...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send','إرسال')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.','الكيان غير نشط. فعّله من الحوكمة.')+'</div>')+'</div>'
   }
   if(tab==='mem'){
     var order=['semantic','episodic','procedural','working'];
