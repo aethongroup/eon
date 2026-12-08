@@ -84,29 +84,46 @@ export function stampPrecache(src = SRC) {
    loads>`, computed here and written into the served HTML, so it cannot be typed and cannot disagree with the
    bytes it describes. index.html and sw.js are excluded from the hash: the meta lives inside index.html, and
    hashing a file that contains its own hash never settles. */
-export function buildStamp(src = SRC, rootDir = root) {
-  const build = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8')).build;
+/* Two different things, deliberately kept apart:
+   - the BUILD ID ("0.83"), which comes from VERSION.json and is the only value a deploy check may compare to disk;
+   - the CONTENT FINGERPRINT (eight hex digits), which comes from the bytes and cannot be compared to anything on
+     disk without hashing the disk the same way.
+   They used to be glued together in one meta called "build", which made a fingerprint look like a build identity. */
+export function contentFingerprint(src = SRC) {
   const h = crypto.createHash('sha256');
   for (const rel of walk(src).sort()) {
     if (rel === 'sw.js' || rel === 'index.html') continue;
     h.update(rel); h.update('\0'); h.update(fs.readFileSync(path.join(src, rel)));
   }
-  return `${build}-${h.digest('hex').slice(0, 8)}`;
+  return h.digest('hex').slice(0, 8);
+}
+export function buildStamp(src = SRC, rootDir = root) {
+  const build = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8')).build;
+  return `${build}-${contentFingerprint(src)}`;
 }
 export function buildMetaValue(src = SRC) {
   const m = fs.readFileSync(path.join(src, 'index.html'), 'utf8').match(/<meta name="build" content="([^"]*)">/);
   return m ? m[1] : null;
 }
+export function fingerprintMetaValue(src = SRC) {
+  const m = fs.readFileSync(path.join(src, 'index.html'), 'utf8').match(/<meta name="fingerprint" content="([^"]*)">/);
+  return m ? m[1] : null;
+}
 export function stampBuildMeta(src = SRC, rootDir = root) {
-  const want = buildStamp(src, rootDir);
+  const build = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8')).build;
+  const fp = contentFingerprint(src);
   const p = path.join(src, 'index.html');
-  const html = fs.readFileSync(p, 'utf8');
-  const re = /<meta name="build" content="[^"]*">/;
-  const next = re.test(html)
-    ? html.replace(re, `<meta name="build" content="${want}">`)
-    : html.replace(/(<meta name="viewport"[^>]*>)/, `$1\n<meta name="build" content="${want}">`);
-  if (next !== html) fs.writeFileSync(p, next);
-  return want;
+  let html = fs.readFileSync(p, 'utf8');
+  const reB = /<meta name="build" content="[^"]*">/;
+  html = reB.test(html)
+    ? html.replace(reB, `<meta name="build" content="${build}">`)
+    : html.replace(/(<meta name="viewport"[^>]*>)/, `$1\n<meta name="build" content="${build}">`);
+  const reF = /<meta name="fingerprint" content="[^"]*">/;
+  html = reF.test(html)
+    ? html.replace(reF, `<meta name="fingerprint" content="${fp}">`)
+    : html.replace(/(<meta name="build" content="[^"]*">)/, `$1\n<meta name="fingerprint" content="${fp}">`);
+  fs.writeFileSync(p, html);
+  return `${build}-${fp}`;
 }
 
 export function stampCacheName(src = SRC, rootDir = root) {
@@ -134,7 +151,13 @@ const check = process.argv.includes('--check');
 /* in --check mode nothing is written: a typed or stale ?v= is reported and the build fails, so the next hand-typed
    version cannot creep in behind a green build */
 const typedVersions = isMain && check ? assetVersionMismatches() : [];
-const stampDrift = isMain && check && buildMetaValue() !== buildStamp() ? [{ have: buildMetaValue(), want: buildStamp() }] : [];
+/* Two separate comparisons, never one: the build id must equal VERSION.json, and the fingerprint must equal the
+   hash of the bytes. Comparing the two to each other is what the glued stamp used to hide. */
+const wantBuild = JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).build;
+const stampDrift = isMain && check ? [
+  ...(buildMetaValue() !== wantBuild ? [{ have: buildMetaValue(), want: wantBuild, what: 'build id' }] : []),
+  ...(fingerprintMetaValue() !== contentFingerprint() ? [{ have: fingerprintMetaValue(), want: contentFingerprint(), what: 'content fingerprint' }] : [])
+] : [];
 const cacheName = isMain && !check ? stampCacheName() : null;
 if (!isMain) { /* imported for stampCacheName only */ }
 else {
@@ -150,7 +173,7 @@ for (const t of TARGETS) {
 }
 if (check) {
   if (stampDrift.length) {
-    console.error(`The build stamp in index.html says ${stampDrift[0].have}, the served bytes produce ${stampDrift[0].want} - run "node tools/sync-builds.mjs"`);
+    console.error(`The ${stampDrift[0].what} in index.html says ${stampDrift[0].have}, the source produces ${stampDrift[0].want} - run "node tools/sync-builds.mjs"`);
     process.exit(1);
   }
   if (typedVersions.length) {

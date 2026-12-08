@@ -27,7 +27,8 @@ const get = async (u) => { const r = await fetch(u, { cache: 'no-store' }); retu
 const split = (v) => { const m = String(v || '').match(/^([0-9]+\.[0-9]+)(?:-([0-9a-f]{6,}))?$/); return { id: m ? m[1] : '', fp: m ? (m[2] || '') : '' }; };
 
 async function read() {
-  const page = split(((await get(base + '/')) || '').match(/<meta name="build" content="([^"]*)">/)?.[1]);
+  const html = (await get(base + '/')) || '';
+  const page = { id: (html.match(/<meta name="build" content="([^"]*)">/)?.[1] || ''), fp: (html.match(/<meta name="fingerprint" content="([^"]*)">/)?.[1] || '') };
   const health = JSON.parse((await get(base + '/api/health')) || '{}');
   const sw = split(((await get(base + '/sw.js')) || '').match(/eon-([0-9]+\.[0-9]+-[0-9a-f]{6,})/)?.[1]);
   return { page, health: { id: String(health.build || ''), version: String(health.version || '') }, sw };
@@ -42,10 +43,10 @@ while (Date.now() < deadline) {
   await new Promise((r) => setTimeout(r, 5000));
 }
 
-const line = (what, id, fp) => `  ${what.padEnd(16)} build id ${id || '(none)'}${id === want ? '' : '  <-- expected ' + want}${fp ? `   content fingerprint ${fp} (not compared)` : ''}`;
+const line = (what, id, fp, kind) => `  ${what.padEnd(16)} build id ${id || '(none)'}${id === want ? '' : '  <-- expected ' + want}${fp ? `   ${kind || 'content fingerprint'} ${fp} (not compared)` : ''}`;
 console.log(`disk             build id ${want} (VERSION.json)`);
 console.log(line('served page', last.page.id, last.page.fp));
-console.log(line('served worker', last.sw.id, last.sw.fp));
+console.log(line('served worker', last.sw.id, last.sw.fp, 'cache hash (includes index.html)'));
 console.log(line('build endpoint', last.health.id, ''));
 if (last.health.version && last.health.version !== JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).product) {
   console.log(`  build endpoint  product ${last.health.version} does not match VERSION.json product`);
