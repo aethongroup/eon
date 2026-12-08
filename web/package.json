@@ -8,5 +8,8 @@
   "sync": "node ../tools/sync-builds.mjs",
   "sync:check": "node ../tools/sync-builds.mjs --check",
   "deploy": "wrangler pages deploy public"
+ },
+ "devDependencies": {
+  "puppeteer-core": "^23.11.1"
  }
 }

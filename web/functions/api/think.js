@@ -77,18 +77,24 @@ export async function onRequestPost({ request, env }) {
   /* A demo session raises the wall for a fixed window and expires on its own. It is a deliberate act by the operator
      (one row in D1, see docs/brain-session-allowance.md), never a silent change to the cap: the product is filmed, and a take
      that runs into the wall would advertise the limit instead of the entity. */
-  let sessionExtra = 0;
+  let sessionExtra = 0, sessionUntil = '';
+/* SQLite's datetime() writes "2026-12-08 02:31:38": UTC, but with no zone marker. Date.parse reads that as LOCAL
+     time, which in Cairo is two hours out and can make an open session look expired. Return real ISO UTC. */
+  const isoUtc = (v) => { const s = String(v || ''); return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? s.replace(' ', 'T') + 'Z' : s; };
+  
   try {
     const now = new Date().toISOString();
     /* compare in JavaScript, not in SQL: a stored "2026-12-08 01:46" and a JS ISO "2026-12-08T01:46:10Z" sort
        differently as strings, which is exactly how a session allowance silently fails to apply */
     const rows = await env.DB.prepare('SELECT until, extra FROM brain_session_allowance').all();
     const nowMs = Date.now();
-    sessionExtra = (rows && rows.results ? rows.results : []).reduce((a, r) => a + (Date.parse(r.until) > nowMs ? Number(r.extra) || 0 : 0), 0);
+    (rows && rows.results ? rows.results : []).forEach((r) => {
+      if (Date.parse(r.until) > nowMs) { sessionExtra += Number(r.extra) || 0; if (r.until > sessionUntil) sessionUntil = r.until; }
+    });
   } catch (e) { /* no table yet: no session allowance */ }
   try {
     const row = await env.DB.prepare('INSERT INTO brain_account_usage(day, calls) VALUES(?1, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first();
-    if (row && Number(row.calls) > ACCOUNT_CAP + sessionExtra) return J({ error: 'account_allowance' }, 429);
+    if (row && Number(row.calls) > ACCOUNT_CAP + sessionExtra) return J({ error: 'account_allowance', cap: ACCOUNT_CAP + sessionExtra, extra: sessionExtra, until: isoUtc(sessionUntil) }, 429);
   } catch (e) { /* no table yet: fall through, the per-entity cap still holds */ }
   const r = await brain(env, prompt);
   /* one row per outcome, so a day can be counted: how many calls, how many refused, and why */
@@ -97,6 +103,7 @@ export async function onRequestPost({ request, env }) {
       .bind(day, 'chain', '', r.error ? 0 : 1, r.error || 'ok', new Date().toISOString()).run();
   } catch (e) {}
   if (r.error) return J({ error: r.error }, r.error === 'brain_allowance' ? 429 : brainStatus(r.error));
-  return J({ ok: true, out: r.out });
+  /* the effective cap travels with every answer so the app can show the number the account is actually allowed */
+  return J({ ok: true, out: r.out, cap: ACCOUNT_CAP + sessionExtra, extra: sessionExtra, until: isoUtc(sessionUntil) });
 }
 export const onRequest = () => J({ error: 'method' }, 405);
