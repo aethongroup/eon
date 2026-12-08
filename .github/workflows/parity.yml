@@ -1,0 +1,25 @@
+name: The app carries what the site carries
+# EON's phone build is a wrapper around a bundled copy of the web payload, so parity is not a porting
+# question: it is whether the APK was rebuilt after the last web change. This runs the diff on every
+# push and once a day, and fails while the installable app is behind the live build.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Compare the shipped APK's payload with the live build
+        run: |
+          set -euo pipefail
+          node tools/parity-check.mjs --apk-url https://aethon-dl.aethongroup.workers.dev/latest/eon/android
