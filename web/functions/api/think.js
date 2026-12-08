@@ -1,7 +1,7 @@
 import { J, who, sha, sameOrigin, readJson } from '../_lib.js';
 import { rankMemories } from '../_memory.js';
 import { RULES, profile, mem, turns, cut, neutral, attr, brain, brainStatus, normalizeGenome, normalizeHistory, normalizePermissions } from '../_brain.js';
-import { brainCap } from '../_cap.js';
+import { brainCap, BRAIN_SESSION_MAX } from '../_cap.js';
 const LIMIT_USER = 150, LIMIT_ANON = 25;
 const MODES = new Set(['', 'chat', 'genesis', 'evolve', 'eonp']);
 
@@ -92,6 +92,8 @@ export async function onRequestPost({ request, env }) {
     (rows && rows.results ? rows.results : []).forEach((r) => {
       if (Date.parse(r.until) > nowMs) { sessionExtra += Number(r.extra) || 0; if (r.until > sessionUntil) sessionUntil = r.until; }
     });
+    /* A session can never lift the day above the ceiling the share was priced at, whatever row someone writes. */
+    sessionExtra = Math.min(sessionExtra, BRAIN_SESSION_MAX);
   } catch (e) { /* no table yet: no session allowance */ }
   try {
     const row = await env.DB.prepare('INSERT INTO brain_account_usage(day, calls) VALUES(?1, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first();

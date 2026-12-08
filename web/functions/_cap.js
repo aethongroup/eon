@@ -10,7 +10,13 @@
    products, so EON takes a quarter, 2,500: 2,500 / 109 = 22.9, and 22 turns of the worst case is 2,398 neurons.
 
    A cap of 100 would have been 10,900 neurons on a heavy day, more than the whole pool, which is how one product
-   starves the other three. The demo session allowance (docs/brain-session-allowance.md) is the deliberate way past
-   this for a filming session; it is not a reason to raise the base cap. */
-export const BRAIN_CAP_DEFAULT = 22;
+   starves the other three.
+
+   The ceiling is 22 turns a day. The base allowance is 14 of those; a demo session releases up to the remaining 8
+   for one sitting (docs/brain-session-allowance.md), and the two together are still the 22 the share was priced at. */
+export const BRAIN_CAP_DEFAULT = 14;
+/* A demo session is sized INSIDE the daily ceiling, not beside it. 14 base + 8 session = 22 turns, the same
+   2,398-neuron worst case the ceiling was set from, so one long sitting cannot eat the whole day and a second
+   sitting that day still has room. Two or three sittings of 7 to 11 turns is the shape this is aiming at. */
+export const BRAIN_SESSION_MAX = 8;
 export const brainCap = (env) => Number((env && env.BRAIN_ACCOUNT_CAP) || BRAIN_CAP_DEFAULT);
