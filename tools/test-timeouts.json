@@ -1,0 +1,12 @@
+{
+  "_note": "Per-test wall-clock room for tests that drive Chrome. The default cap is 30s and is fine for the static checks; these two open a real browser, measure computed style and run planted controls, so they need room. Do not 'fix' a timeout by shortening the cap: a capped test looks like a hang and passes when given the time.",
+  "default_seconds": 30,
+  "overrides": {
+    "lang-param-and-label-fit-regression.mjs": 90,
+    "legal-row-clearance-regression.mjs": 120
+  },
+  "measured_2026_12_08": {
+    "lang-param-and-label-fit-regression.mjs": "42s",
+    "legal-row-clearance-regression.mjs": "60s"
+  }
+}
