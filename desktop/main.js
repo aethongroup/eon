@@ -102,8 +102,13 @@ ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process
 // Update path. The feed names the newest published build for this OS; the app compares it with its
 // own version and, when the feed is newer, offers the installer. Without this a desktop install can
 // never hear about a release after the one it shipped with.
-const osKey = () => (process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux');
-const feedUrl = () => process.env.EON_UPDATE_FEED || 'https://aethon-dl.aethongroup.workers.dev/version/eon/' + osKey();
+// An Intel Mac needs the x64 dmg, not the arm64 one: /version/eon/mac names the arm64 build, and only
+// /version/eon/mac-intel names the x64 one, so the arch picks the key.
+const osKey = () => (process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac') : 'linux');
+// A static Pages feed, not a Worker. A Worker stops answering when the account's daily request
+// allowance runs out, and then every installed copy stops hearing about releases; a static page has
+// no such allowance. EON_UPDATE_FEED still points it somewhere else for a test.
+const feedUrl = () => process.env.EON_UPDATE_FEED || 'https://datum-dl.pages.dev/version/eon/' + osKey();
 function vcmp(a, b) {
   const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
   const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);

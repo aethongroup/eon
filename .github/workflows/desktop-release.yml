@@ -59,9 +59,9 @@ jobs:
             for (const file of cands) {
               const src = asar.extractFile(file, "main.js").toString("utf8");
               console.log("packaged asar:", file, "main.js bytes:", src.length);
-              const live = src.includes("aethon-dl.aethongroup.workers.dev/version/eon/");
+              const live = src.includes("datum-dl.pages.dev/version/eon/");
               const dead = src.includes("datum-dl.aethongroup.workers.dev");
-              console.log("packaged main.js asks aethon-dl:", live, " asks the dead host:", dead);
+              console.log("packaged main.js asks the static feed:", live, " asks the dead workers.dev host:", dead);
               if (!live || dead) process.exit(4);
               const pkg = JSON.parse(asar.extractFile(file, "package.json").toString("utf8"));
               console.log("packaged version:", pkg.version);
@@ -69,7 +69,7 @@ jobs:
             }
             console.log("packaged archives checked:", cands.length);
           '
-          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://aethon-dl.aethongroup.workers.dev/version/eon/windows")
+          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://datum-dl.pages.dev/version/eon/windows")
           echo "feed HTTP $code"; cat /tmp/feed.json; echo
           test "$code" = "200"
       - name: Sidecar
@@ -104,7 +104,7 @@ jobs:
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
           for i in 1 2 3 4 5 6; do
-            feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/windows?refresh=1")
+            feed=$(curl -s "https://datum-dl.pages.dev/version/eon/windows?refresh=1")
             echo "$feed" | grep -q "\"version\": \"$VERSION\"" && { echo "$feed"; echo "route offers $VERSION for windows"; exit 0; }
             echo "attempt $i: not yet"; sleep 10
           done
@@ -163,9 +163,9 @@ jobs:
             for (const file of cands) {
               const src = asar.extractFile(file, "main.js").toString("utf8");
               console.log("packaged asar:", file, "main.js bytes:", src.length);
-              const live = src.includes("aethon-dl.aethongroup.workers.dev/version/eon/");
+              const live = src.includes("datum-dl.pages.dev/version/eon/");
               const dead = src.includes("datum-dl.aethongroup.workers.dev");
-              console.log("packaged main.js asks aethon-dl:", live, " asks the dead host:", dead);
+              console.log("packaged main.js asks the static feed:", live, " asks the dead workers.dev host:", dead);
               if (!live || dead) process.exit(4);
               const pkg = JSON.parse(asar.extractFile(file, "package.json").toString("utf8"));
               console.log("packaged version:", pkg.version);
@@ -176,7 +176,7 @@ jobs:
           ls -l dist/*.dmg
           test -f "dist/EON-${VERSION}-arm64.dmg"
           test -f "dist/EON-${VERSION}-x64.dmg"
-          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://aethon-dl.aethongroup.workers.dev/version/eon/mac")
+          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://datum-dl.pages.dev/version/eon/mac")
           echo "feed HTTP $code"; cat /tmp/feed.json; echo
           test "$code" = "200"
       - name: Sidecar
@@ -213,7 +213,7 @@ jobs:
           for i in 1 2 3 4 5 6; do
             ok=1
             for os in mac mac-intel; do
-              feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/$os?refresh=1")
+              feed=$(curl -s "https://datum-dl.pages.dev/version/eon/$os?refresh=1")
               echo "--- $os"
               echo "$feed"
               echo "$feed" | grep -q "\"version\": \"$VERSION\"" || ok=0

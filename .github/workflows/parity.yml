@@ -22,4 +22,4 @@ jobs:
       - name: Compare the shipped APK's payload with the live build
         run: |
           set -euo pipefail
-          node tools/parity-check.mjs --apk-url https://aethon-dl.aethongroup.workers.dev/latest/eon/android
+          node tools/parity-check.mjs --apk-url https://datum-dl.pages.dev/latest/eon/android

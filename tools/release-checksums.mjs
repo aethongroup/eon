@@ -9,7 +9,7 @@
 //   node tools/release-checksums.mjs write <dir> [--combined <name>]
 //   node tools/release-checksums.mjs verify-dir <dir>
 //   node tools/release-checksums.mjs verify --repo <owner/repo> --tag <tag> [--only <substr>]
-//   node tools/release-checksums.mjs routes [--origin https://aethon-dl.aethongroup.workers.dev]
+//   node tools/release-checksums.mjs routes [--origin https://datum-dl.pages.dev]
 //
 // verify and routes hash the real bytes they fetch. They never report success
 // because a checksum file exists.
@@ -167,7 +167,7 @@ async function verifyUrl(url, expect) {
 }
 
 async function routes(origin) {
-  const W = { android: 'android', windows: 'windows', mac: 'mac', 'mac-intel': 'mac-intel', linux: 'linux', deb: 'deb' };
+  const W = { android: 'android', windows: 'windows', mac: 'mac', 'mac-intel': 'mac-intel', linux: 'linux', deb: 'linux-deb' };
   const problems = [];
   for (const os of Object.keys(W)) {
     const res = await fetch(`${origin}/latest/eon/${W[os]}`, { redirect: 'manual' });
@@ -201,7 +201,7 @@ try {
   else if (cmd === 'verify') problems = await verifyRemote(flag('repo', 'aethongroup/aethon-desktop'), flag('tag', ''), flag('only', ''), flag('expect-sha256', ''));
   else if (cmd === 'gate') problems = await gate(flag('file', ''), flag('url', ''));
   else if (cmd === 'verify-url') problems = await verifyUrl(flag('url', ''), flag('expect-sha256', ''));
-  else if (cmd === 'routes') problems = await routes(flag('origin', 'https://aethon-dl.aethongroup.workers.dev'));
+  else if (cmd === 'routes') problems = await routes(flag('origin', 'https://datum-dl.pages.dev'));
   else {
     console.log('usage: release-checksums.mjs write <dir> | verify-dir <dir> | verify --tag <tag> [--repo o/r] [--only s] [--expect-sha256 hex] | routes [--origin url] | gate --file <path> --url <final url> | verify-url --url <url> [--expect-sha256 hex]');
     process.exit(2);
