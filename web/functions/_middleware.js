@@ -18,6 +18,22 @@ export async function onRequest(context) {
   const type = res.headers.get('content-type') || '';
   if (!/text\/html/i.test(type)) return res;
 
+  /* The asset server answers the app shell for every path it does not have, so a caller that asks a
+     host or a route that does not exist gets a 200 and believes it got an answer. Only the document
+     itself is HTML here; every other path that falls through to the shell answers 404 in JSON. The
+     app routes on the hash, so no real path depends on the fallback. */
+  const { pathname } = new URL(context.request.url);
+  if (pathname !== '/' && pathname !== '/index.html') {
+    return new Response(JSON.stringify({ ok: false, error: 'not_found', path: pathname }), {
+      status: 404,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff'
+      }
+    });
+  }
+
   const html = await res.text();
   const key = await bodyKey(html);
   let entry = cache.get(key);
