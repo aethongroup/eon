@@ -1219,17 +1219,26 @@ function fitBottom(){
 function fitChat(m){
   var chat=document.getElementById('chat'),pg=document.querySelector('.pg');
   if(!chat){ if(pg)pg.style.paddingBottom=''; return; }
-  /* The page reserves the fixed stack in its own padding; the list already ends above that stack, so the
-     second reservation is what pushed the document past the viewport. One reservation, not two. */
-  if(pg)pg.style.paddingBottom='0px';
   if(!m)m=measureStack();
   var top=chat.getBoundingClientRect().top+(window.scrollY||0);
   var avail=Math.round((window.innerHeight||0)-top-m.stack-m.kb-12);
-  /* The list takes what the space gives it, and the floor is a floor on the list's own height only: it
-     never grows the list past the space above the footer band. At every phone width the band now sits
-     below the list because the composer keeps its input and button on one line. */
+  /* With room above the footer, the list takes it and the page reserves nothing twice. Without room - the
+     keyboard is open, or the header and the tabs have eaten the screen - the list keeps its floor and the
+     PAGE moves instead, because a 120px list that still ends under the composer is the defect: measured on
+     the live build at 390x544, the last bubble ended 84px under the composer. The padding gives the document
+     somewhere to scroll to; the scroll then puts the list's own bottom edge above the footer, so the last
+     line is readable with the keyboard open at any width. */
+  var room=avail>=120;
+  if(pg)pg.style.paddingBottom=room?'0px':(m.stack+12)+'px';
   chat.style.maxHeight=Math.max(120,avail)+'px';
   chat.style.setProperty('--fh',m.fh+'px');
+  if(!room){
+    var c=document.querySelector('.composer');
+    if(c){
+      var cb=chat.getBoundingClientRect().bottom, ct=c.getBoundingClientRect().top;
+      if(cb>ct-6){ try{ window.scrollBy(0,Math.round(cb-ct+6)); }catch(e){} }
+    }
+  }
 }
 function kbTrack(){
   var vv=window.visualViewport;
