@@ -473,6 +473,10 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
 /* Input and button stay on one line: when they wrap, the fixed stack grows by about 50px and takes that
    space out of the conversation. */
 .composer .row{flex-wrap:nowrap}
+/* The composer is not a row of equal actions. The field takes everything left over and SEND keeps its own
+   width; the global .row rule above gives every button flex:1 1 auto (it exists so long translations wrap),
+   and in this row it made SEND 223px against a 131px field at 390, which reads as a broken row, not a design. */
+.composer .row>.btn,.composer .row>button{flex:0 0 auto;max-width:42%}
 .composer input{min-width:0}
 /* Same rule, same specificity as the band's own placement rule, so the glass is what actually paints. */
 .pg:has(.composer)~.ft{background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}

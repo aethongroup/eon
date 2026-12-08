@@ -1,24 +1,29 @@
-# The deploy that said "complete" and shipped nothing
+# The deploy that said "complete": what was proved and what was not
 
-On 8 December 2026 the source moved into a git repository. The next `wrangler pages deploy` printed
-`Deployment complete!` and a fresh URL, and production kept serving the previous build. Nothing in the
-command failed.
+Corrected on 8 December 2026 after the CORTEX agent tested the same ground.
 
-The cause: wrangler reads the current git branch and treats a branch other than the project's production
-branch as a *preview*. Before the repo existed there was no branch, so every deploy went to production.
-The repository had been created with git's default branch name `master`, so from then on every deploy
-landed on a preview alias while the output still looked like a release.
+## What is true
 
-It was caught by reading the served bytes, not by the deploy output:
+1. **The production alias trails the deployment.** `wrangler pages deploy` finishes, and
+   `https://<project>.pages.dev` can serve the previous build for ten to twenty seconds. A check that reads
+   the production domain four seconds after the deploy and calls it stale is wrong, and a guard that races
+   its own deploy fails good builds. Poll the production host for up to 45 seconds before concluding anything.
+2. **"Take a peek over at https://<id>.<project>.pages.dev" is not a preview signal.** Every production
+   deploy prints a per-deployment alias URL. A preview is proved by reading the Pages API for the
+   deployment's environment and branch, never by the shape of the URL wrangler prints.
+3. **The branch rule stands.** `wrangler pages deploy` deploys the branch it sees, and a branch that is not
+   the project's production branch lands on a preview alias while still printing `Deployment complete!`.
+   This is why the local branch is named `main` here, matching the project.
 
-    curl -s https://aethon-eon.pages.dev/eon.js | grep -c sessLoad
-    0          # production did not have the new code
-    curl -s https://ai-preview.aethon-eon.pages.dev/eon.js | grep -c sessLoad
-    2          # the preview did
+## What was not proved
 
-The fix is that the local branch is named `main`, which is the project's production branch, so a plain
-deploy is a production deploy again.
+On this product the first post-git deploy was read as "production kept the old build" from a curl taken about
+four seconds after the deploy finished. That observation is equally explained by the propagation delay above,
+so it does **not** prove the deploy landed on a preview. What is proved is that the next deploy was read as
+correct, and that the served bytes are the only thing worth trusting either way.
 
-The rule: a deploy is not done when wrangler prints a URL. It is done when a string that only exists in
-the new build is readable from the production host. `Deployment complete` and a hash URL prove a bundle
+## The rule that survives all of it
+
+A deploy is done when a string that only exists in the new build is readable from the production host, and
+that read is retried for up to 45 seconds. `Deployment complete` and any URL wrangler prints prove a bundle
 was uploaded, not that it is the one people get.
