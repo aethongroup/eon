@@ -13,7 +13,7 @@ strip and a dark one. This script owns favicon-16/32/48 and favicon.ico; make-sh
 them, so a generator run cannot leave a stale tab icon behind.
 """
 from PIL import Image, ImageDraw
-import math
+import io, math, struct
 
 TOP, BOT = (8, 145, 178), (14, 116, 144)     # #0891b2 -> #0e7490
 SS = 8                                        # supersample
@@ -59,6 +59,23 @@ def tab_icon(size):
 for s in (16, 32, 48):
     tab_icon(s).save(f'web/public/favicon-{s}.png')
     print('wrote', f'web/public/favicon-{s}.png')
-tab_icon(16).save('web/public/favicon.ico', format='ICO', sizes=[(16, 16), (32, 32), (48, 48)],
-                 append_images=[tab_icon(32), tab_icon(48)])
+def ico(path, sizes=(16, 32, 48)):
+    """A real multi-frame .ico: Pillow's ICO writer only resamples one image, which would hand a browser a
+    16 px drawing blown up to 32 instead of the 32 px one that was drawn for it. Frames are PNG payloads."""
+    frames = []
+    for s in sizes:
+        buf = io.BytesIO()
+        tab_icon(s).save(buf, format='PNG')
+        frames.append((s, buf.getvalue()))
+    head = struct.pack('<HHH', 0, 1, len(frames))
+    offset = 6 + 16 * len(frames)
+    entries, blobs = b'', b''
+    for s, data in frames:
+        entries += struct.pack('<BBBBHHII', s % 256, s % 256, 0, 0, 1, 32, len(data), offset)
+        offset += len(data)
+        blobs += data
+    open(path, 'wb').write(head + entries + blobs)
+
+
+ico('web/public/favicon.ico')
 print('wrote web/public/favicon.ico (16 + 32 + 48)')
