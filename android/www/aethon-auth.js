@@ -25,14 +25,25 @@
     return fetch(url, { method: method, headers: h, body: b || undefined }).then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); });
   }
   function json(r) { try { return JSON.parse(r.text); } catch (e) { return {}; } }
-  var ar = /^ar/i.test(document.documentElement.lang || navigator.language || '');
-  var T = ar ? { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات DATUM. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب DATUM', close: 'إغلاق' }
-    : { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every DATUM app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure DATUM page, never inside this app.', out: 'Sign out', acct: 'DATUM account', close: 'Close' };
+  function isAr() { return /^ar/i.test((document.documentElement.getAttribute('lang') || '') + ' ' + ((document.body && document.body.getAttribute('dir')) || '') + ' ' + (navigator.language || '')); }
+  var ar = isAr();
+  var TAR = { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات DATUM. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب DATUM', close: 'إغلاق' };
+  var TEN = { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every DATUM app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure DATUM page, never inside this app.', out: 'Sign out', acct: 'DATUM account', close: 'Close' };
+  /* Resolve through the app's live pack on every read, so a language chosen after this script
+     loaded still reaches these strings, and so the popup's labels are translatable like every
+     other string in the product instead of living in a private two-language table. Same shape
+     PRISM already runs, so every product behaves the same way. */
+  function tr(s) { try { if (typeof window.__PTR === 'function') { var v = window.__PTR(s); if (v) return v; } } catch (e) {} return s; }
+  Object.keys(TEN).forEach(function (k) { var e = TEN[k]; Object.defineProperty(TEN, k, { get: function () { return tr(e); }, configurable: true }); });
+  var T = ar ? TAR : TEN;
+  function syncLang() { ar = isAr(); T = ar ? TAR : TEN; }
   var ui = {};
   function paint() {
     if (!ui.btn) return;
     ui.btn.textContent = st.token ? (st.email || '?').charAt(0).toUpperCase() : '\u263A'; ui.btn.style.borderColor = st.token ? '#3ddc97' : '';
+    syncLang();
     ui.btn.title = st.token ? T.acct : T.sub;
+    relabel();
     ui.pop.style.display = 'none';
     ui.mail.textContent = st.email;
   }
@@ -103,7 +114,7 @@
     document.head.appendChild(s);
     var w = document.createElement('div'); w.className = 'aeth-auth';
     ui.btn = document.createElement('button'); ui.pop = document.createElement('div'); ui.pop.className = 'p';
-    ui.mail = document.createElement('div'); var out = document.createElement('button'); out.textContent = T.out;
+    ui.mail = document.createElement('div'); var out = document.createElement('button'); out.textContent = T.out; ui.out = out;
     ui.pop.appendChild(ui.mail); ui.pop.appendChild(out); w.appendChild(ui.pop); w.appendChild(ui.btn); document.body.appendChild(w);
     var m = document.createElement('div'); m.className = 'aeth-m'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); if (ar) m.dir = 'rtl';
     m.innerHTML = '<div class="c"><button class="x" aria-label="' + T.close + '">\u00d7</button><h2>' + T.title + '</h2><p>' + T.sub + '</p>' +
@@ -116,6 +127,35 @@
     out.onclick = function () { A.signOut(); };
     paint();
   }
+  /* Repaint the popup and the modal from the language the page is in now. Runs on every paint and
+     whenever the page switches language, so neither can keep the language it was built in. */
+  function relabel() {
+    if (!ui.modal) return;
+    ui.modal.dir = isAr() ? 'rtl' : 'ltr';
+    if (ui.out) ui.out.textContent = T.out;
+    var q = function (s) { return ui.modal.querySelector(s); };
+    var x = q('.x'); if (x) x.setAttribute('aria-label', T.close);
+    var h2 = q('h2'); if (h2) h2.textContent = T.title;
+    var p = q('p'); if (p) p.textContent = T.sub;
+    var bs = ui.modal.querySelectorAll('button.b');
+    if (bs[0]) bs[0].textContent = T.e;
+    var or = q('.or'); if (or) or.textContent = T.or;
+    if (bs[1]) { var s1 = bs[1].querySelector('span'); if (s1) s1.textContent = T.g; }
+    if (bs[2]) { var s2 = bs[2].querySelector('span'); if (s2) s2.textContent = T.h; }
+    var sm = q('small'); if (sm) sm.textContent = T.note;
+    if (ui.btn) ui.btn.title = st.token ? T.acct : T.sub;
+  }
+  window.__PAUTH = function () { syncLang(); paint(); relabel(); };
+  function watchLang() {
+    var last = isAr();
+    function check() { if (isAr() === last) return; last = isAr(); window.__PAUTH(); }
+    try {
+      var mo = new MutationObserver(check);
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir', 'class', 'data-lang', 'data-locale'] });
+      if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['lang', 'dir', 'class', 'data-lang', 'data-locale'] });
+    } catch (e) {}
+  }
+
   function boot() {
     build();
     var m = /[?&]code=([0-9a-f]{64})(?:&|$)/.exec(location.search);

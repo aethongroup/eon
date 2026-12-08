@@ -3,7 +3,9 @@
    in the previous language: the picker said English while the header still read in the old one.
    This drives the real picker on the built site and reads the rendered page, so a repaint path that
    misses a string fails here instead of in someone's hands.
-   Needs Chrome and a served copy of web/public: pass the base URL, default is the production host. */
+   Needs Chrome and a served copy of web/public: pass the base URL, default is the production host.
+   The last case reads the popup a signed-in person opens; it answers the account check with a test
+   identity, so no real account is involved. */
 import puppeteer from '/tmp/e43/web/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 
 const BASE = process.argv[2] || 'https://aethon-eon.pages.dev';
@@ -59,7 +61,10 @@ await switchTo('he');
 const he = await snap();
 ok(he.lang === 'he' && he.dir === 'rtl', 'picking Hebrew sets lang=he and dir=rtl');
 ok(he.shell.filter((s) => HEBREW.test(s)).length >= 5, 'the header, buttons and labels are actually Hebrew after the pick');
-const heLatin = he.shell.filter((s) => /^[\x20-\x7E]+$/.test(s) && s.replace(/[^A-Za-z]/g, '').length > 2 && !BRANDS.test(s));
+/* the brand lockup "EON by DATUM" is a literal in every language, and the picker shows a two-letter
+   code, so both are removed before looking for a leftover English word */
+const noBrand = (s) => s.replace(/EON\s*by\s*DATUM/g, ' ').replace(/\b[A-Z]{2}\b/g, ' ');
+const heLatin = he.shell.filter((s) => /^[\x20-\x7E]+$/.test(s) && noBrand(s).replace(/[^A-Za-z]/g, '').length > 2 && !BRANDS.test(s));
 ok(heLatin.length === 0, 'nothing is left in English while Hebrew is picked' + (heLatin.length ? ': ' + heLatin.slice(0, 6).map((s) => JSON.stringify(s)).join(', ') : ''));
 
 await switchTo('ar');
@@ -83,6 +88,70 @@ await new Promise((r) => setTimeout(r, 1500));
 const reloaded = await snap();
 ok(reloaded.lang === 'he' && reloaded.shell.some((s) => HEBREW.test(s)), 'Hebrew survives a reload');
 await switchTo('en');
+
+/* The popup a signed-in person actually opens. Its labels live inside the account control, not in the
+   page's own dictionaries, so it is the place a repaint path misses. The signed-in state comes from
+   answering the account check with a test identity: no real account, no token that works anywhere. */
+await page.setRequestInterception(true);
+page.on('request', (r) => {
+  if (r.url().includes('/api/auth/me')) {
+    return r.respond({
+      status: 200, contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' },
+      body: JSON.stringify({ ok: true, email: 'qa@eon.test', hasPassword: true })
+    });
+  }
+  return r.continue();
+});
+await page.evaluate(() => localStorage.setItem('aethon_token', 'qa-test-token'));
+await page.reload({ waitUntil: 'networkidle2', timeout: 45000 });
+await new Promise((r) => setTimeout(r, 1800));
+const signedIn = await page.evaluate(() => { try { const u = window.AethonAuth.user(); return (u && u.email) || ''; } catch (e) { return ''; } });
+ok(signedIn === 'qa@eon.test', 'the account check answers with the test identity, so the signed-in popup is reachable');
+
+const popup = () => page.evaluate(() => {
+  const d = document.querySelector('[role="dialog"], [aria-modal="true"]');
+  if (!d) return null;
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  return { dir: d.getAttribute('dir') || '', text: clean(d.innerText), btns: [...d.querySelectorAll('button')].map((x) => clean(x.innerText)).filter(Boolean) };
+});
+const openPopup = async () => { await page.evaluate(() => window.AethonAuth.open()); await new Promise((r) => setTimeout(r, 900)); };
+const closePopup = async () => {
+  await page.evaluate(() => {
+    const d = document.querySelector('[role="dialog"], [aria-modal="true"]');
+    const x = d && [...d.querySelectorAll('button')].find((b) => /^[\u00d7\u2715x]$/i.test((b.innerText || '').trim()));
+    if (x) x.click();
+  });
+  await new Promise((r) => setTimeout(r, 500));
+};
+/* the picker sits behind the popup's overlay, so drive it in the page rather than with the mouse */
+const pickUnder = async (code) => {
+  await page.evaluate(() => { const el = document.querySelector('#bL'); if (el) el.click(); });
+  await new Promise((r) => setTimeout(r, 400));
+  await page.evaluate((c) => { const el = [...document.querySelectorAll('[data-l]')].find((x) => x.getAttribute('data-l') === c); if (el) el.click(); }, code);
+  await new Promise((r) => setTimeout(r, 1800));
+};
+
+await openPopup();
+const p0 = await popup();
+ok(!!p0 && /Sign out/.test(p0.text), 'the signed-in popup opens with its own English labels');
+
+await pickUnder('he');
+const p1 = await popup();
+ok(!!p1 && HEBREW.test(p1.text), 'the open signed-in popup follows the picker into Hebrew without a reload');
+ok(!!p1 && p1.dir === 'rtl', 'the signed-in popup flips to rtl with the page');
+ok(!!p1 && !/Sign out|Your account|Signed in as/.test(p1.text), 'no English label is left in the Hebrew popup');
+
+await pickUnder('ar');
+const p2 = await popup();
+ok(!!p2 && ARABIC.test(p2.text), 'the open signed-in popup follows the picker into Arabic');
+
+await pickUnder('en');
+const p3 = await popup();
+ok(!!p3 && p3.dir === 'ltr' && p3.text === p0.text, 'switching back restores the signed-in popup exactly' + (p3 && p3.text !== p0.text ? ': ' + JSON.stringify(p3.text) : ''));
+
+await closePopup();
+await page.evaluate(() => { try { localStorage.removeItem('aethon_token'); } catch (e) {} });
 
 await b.close();
 if (fails) { console.error(`language switch: ${fails} check(s) failed`); process.exit(1); }
