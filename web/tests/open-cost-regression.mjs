@@ -16,7 +16,7 @@ const calls = [];
 page.on('request', (r) => {
   const u = r.url();
   if (!/\/api\//.test(u)) return;
-  calls.push({ url: u.replace(/^https?:\/\/[^/]+/, ''), at: Date.now() });
+  calls.push({ url: u.replace(/^https?:\/\/[^/]+/, ''), method: r.method(), at: Date.now() });
 });
 
 /* a signed-in person, because sync only runs when there is a session to sync */
@@ -31,18 +31,21 @@ page.on('request', (r) => {
 });
 await page.goto(BASE + '/', { waitUntil: 'networkidle2', timeout: 45000 });
 await page.evaluate(() => localStorage.setItem('aethon_token', 'qa-test-token'));
+const mark = calls.length;   /* count from the reload: a read that fires while the page is still drawing counts */
 await page.reload({ waitUntil: 'networkidle2', timeout: 45000 });
-calls.length = 0;
 await new Promise((r) => setTimeout(r, 5000));
-const open = calls.slice();
+const open = calls.slice(mark);
 const ours = open.filter((c) => !/^\/api\/auth\//.test(c.url));
-const identity = open.filter((c) => /^\/api\/auth\/(me|session)/.test(c.url));
+/* the browser's CORS preflight is not a second read; it is the OPTIONS in front of the one GET */
+const identity = open.filter((c) => /^\/api\/auth\/(me|session)/.test(c.url) && c.method === 'GET');
+const preflight = open.filter((c) => c.method === 'OPTIONS').length;
 
 ok(!ours.some((c) => /^\/api\/session/.test(c.url)), 'no /api/session call on open: the numbers ride with sync');
 ok(!ours.some((c) => /^\/api\/sync/.test(c.url)), 'no /api/sync before the person does anything');
 ok(!ours.some((c) => /^\/api\/version/.test(c.url)), 'no /api/version on the open path');
 ok(ours.length === 0, 'opening the page calls none of our own functions (' + ours.map((c) => c.url).join(', ') + ')');
-ok(identity.length <= 1, 'at most one identity read on open (saw ' + identity.length + ': ' + identity.map((c) => c.url).join(', ') + ')');
+ok(identity.length === 1, 'exactly one identity read on open (saw ' + identity.length + ': ' + identity.map((c) => c.url).join(', ') + ')');
+console.log('     identity reads: ' + (identity.map((c) => c.url).join(', ') || 'none') + ' + ' + preflight + ' preflight | all calls: ' + (open.map((c) => c.url).join(', ') || 'none'));
 
 const before = calls.length;
 await page.mouse.click(200, 400);
