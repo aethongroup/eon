@@ -619,8 +619,11 @@ function bindEntity(id){
       if(o.goal&&typeof o.goal==='string'&&e.goals.length<8){e.goals.push(o.goal.slice(0,120));audit(e.id,'goal','added: '+o.goal.slice(0,60))}
       audit(e.id,'task','chat turn')}
     catch(x){var code=String((x&&x.message)||'');var why=
-      (code==='anon_limit'||code==='daily_limit'||code==='brain_allowance')?L('This entity has used its calls for today. It can answer again after midnight UTC.','هذا الكيان استهلك حد رسائله لهذا اليوم. يستطيع الرد مرة أخرى بعد منتصف الليل بتوقيت UTC.')
-      :code==='account_allowance'?L('Daily account limit reached','تم بلوغ حد الحساب اليومي')
+      (code==='anon_limit'||code==='daily_limit')?L('This entity has used its calls for today. It can answer again after midnight UTC.','هذا الكيان استهلك حد رسائله لهذا اليوم. يستطيع الرد مرة أخرى بعد منتصف الليل بتوقيت UTC.')
+      /* brain_allowance is the provider refusing because the shared daily pool is spent, not this entity running out
+         of its own turns. It gets the same plain line as our own account cap: "unreachable" reads like a glitch, and
+         during a filmed session it would look like the entity broke rather than the account being out. */
+      :(code==='account_allowance'||code==='brain_allowance')?L('Daily account limit reached','تم بلوغ حد الحساب اليومي')
       :code==='brain_not_configured'?L('The brain is not set up on this build yet, so the entity cannot answer.','لم يُضبط العقل على هذا الإصدار بعد، لذلك لا يستطيع الكيان الرد.')
       :(code==='network'||code==='Failed to fetch'||code==='Load failed')?L('No connection. Your message is saved; send it again when you are back online.','لا يوجد اتصال. رسالتك محفوظة؛ أرسلها مرة أخرى عند عودة الاتصال.')
       :L('My brain is unreachable right now. Try again in a moment.','لم أستطع الوصول إلى عقلي هذه المرة. أرسل رسالتك مرة أخرى بعد قليل، وسأحاول من جديد.');
