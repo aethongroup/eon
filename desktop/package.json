@@ -3,8 +3,9 @@
   "productName": "EON",
   "version": "1.12.7",
   "description": "EON by DATUM: local-first digital entities.",
+  "homepage": "https://aethon-eon.pages.dev/",
   "main": "main.js",
-  "author": "DATUM",
+  "author": "DATUM <aethontechgroup@gmail.com>",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
