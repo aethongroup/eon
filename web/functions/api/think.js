@@ -1,6 +1,7 @@
 import { J, who, sha, sameOrigin, readJson } from '../_lib.js';
 import { rankMemories } from '../_memory.js';
 import { RULES, profile, mem, turns, cut, neutral, attr, brain, brainStatus, normalizeGenome, normalizeHistory, normalizePermissions } from '../_brain.js';
+import { brainCap } from '../_cap.js';
 const LIMIT_USER = 150, LIMIT_ANON = 25;
 const MODES = new Set(['', 'chat', 'genesis', 'evolve', 'eonp']);
 
@@ -72,7 +73,7 @@ export async function onRequestPost({ request, env }) {
      and gpt-oss-20b costs 18,182 neurons per million input and 27,273 per million output, so a turn is about 24
      neurons. 100 turns is ~2,400 neurons, about a quarter of the shared 10,000-neuron Free pool, which leaves the
      rest for almahdy-store, aethonforge and lucid-aethon. Raise it only with a measurement, not a guess. */
-  const ACCOUNT_CAP = Number(env.BRAIN_ACCOUNT_CAP || 100);
+  const ACCOUNT_CAP = brainCap(env);
   const day = new Date().toISOString().slice(0, 10);
   /* A demo session raises the wall for a fixed window and expires on its own. It is a deliberate act by the operator
      (one row in D1, see docs/brain-session-allowance.md), never a silent change to the cap: the product is filmed, and a take

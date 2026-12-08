@@ -1,4 +1,5 @@
 import { J } from '../_lib.js';
+import { brainCap } from '../_cap.js';
 /* SQLite's datetime() writes "2026-12-08 02:31:38": UTC, but with no zone marker. Date.parse reads that as LOCAL
    time, which in Cairo is two hours out and can make an open session look expired. Return real ISO UTC. */
 const isoUtc = (v) => { const s = String(v || ''); return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? s.replace(' ', 'T') + 'Z' : s; };
@@ -6,7 +7,7 @@ const isoUtc = (v) => { const s = String(v || ''); return /^\d{4}-\d{2}-\d{2} \d
 /* GET /api/session: the demo session allowance that is open right now, if any. Public and read-only: it carries no
    secret, only how many extra calls the account wall allows and when that window closes (docs/brain-session-allowance.md). */
 export async function onRequestGet({ env }) {
-  const base = Number((env && env.BRAIN_ACCOUNT_CAP) || 100);
+  const base = brainCap(env);
   let extra = 0, until = '';
   if (env && env.DB) {
     try {
