@@ -67,6 +67,12 @@ function bidi(s){if(!RTLX.test(lang))return s;var o=String(s).replace(NUMSEP,sp)
 /* A value with no translation is a whole English sentence, so it is isolated once, as one run.
    Isolating it token by token splits the sentence and an RTL paragraph then orders the pieces
    right to left: "Version 5.81.0 is available." painted as ".available is 5.81.0 Version". */
+/* A value that is the English source again, only wrapped in bidi isolate marks, is not a translation.
+   The marks are stripped for the comparison, so an untranslated string falls back to the source instead
+   of passing as translated. The value itself keeps its marks: bidi() puts them there so mixed-direction
+   text renders in order, and stripping them from a real translation would break that order. */
+var ISOM=/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+function noIso(s){return String(s).replace(ISOM,'')}
 function fb(s){return RTLX.test(lang)?'\u2066'+String(s)+'\u2069':String(s)}
 /* A value appended to a translated string is a seam: it skips the passes above, so a size or a
    range inside it reverses against the Arabic around it ("2.5 GB" paints as "GB 2.5"). isoV runs
@@ -74,12 +80,12 @@ function fb(s){return RTLX.test(lang)?'\u2066'+String(s)+'\u2069':String(s)}
    Applied where the value can carry a unit, a range or a count. Known debt: a composer for every
    append would remove the seam entirely; this is the narrow fix until then. */
 function isoV(x){var s=String(x);if(!RTLX.test(lang))return s;s=s.replace(NUMSEP,sp).replace(PCTSEP,sp).replace(UNITSEP,function(m){return '\u2066'+m+'\u2069'});return '\u2066'+s+'\u2069'}
-function L(en,ar){if(lang==='ar')return bidi(ar);var t=window.EONTR&&window.EONTR[lang];var v=t&&t[en];return v?bidi(v):fb(en)}
+function L(en,ar){if(lang==='ar')return bidi(ar);var t=window.EONTR&&window.EONTR[lang];var v=t&&t[en];if(v){var s=bidi(v);if(noIso(s)!==noIso(en))return s}return fb(en)}
 /* a status pill: the dictionaries carry the enum keys in upper case (ACTIVE, PENDING, ...), so try the
    value as given and then its upper case before falling back to the raw word */
-function stT(s){var k=String(s==null?'':s);var t=window.EONTR&&window.EONTR[lang];if(t){var v=t[k]||t[k.toUpperCase()];if(v)return bidi(v)}
+function stT(s){var k=String(s==null?'':s);var t=window.EONTR&&window.EONTR[lang];if(t){var v=t[k]||t[k.toUpperCase()];if(v){var q=bidi(v);if(noIso(q)!==noIso(k))return q}}
   var w=k.toLowerCase().replace(/_/g,' ');return w.charAt(0).toUpperCase()+w.slice(1)}
-function T(x){var t=window.EONTR&&window.EONTR[lang];var v=t&&t[x];return v?bidi(v):fb(x)}
+function T(x){var t=window.EONTR&&window.EONTR[lang];var v=t&&t[x];if(v){var s=bidi(v);if(noIso(s)!==noIso(x))return s}return fb(x)}
 /* The address bar carries the language, so a link opens in the language it was shared in. replaceState keeps
    the router's hash and fires no hashchange, so the page does not re-render for it. */
 function syncLangUrl(c){

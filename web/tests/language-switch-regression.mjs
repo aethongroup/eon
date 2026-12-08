@@ -150,6 +150,29 @@ await pickUnder('en');
 const p3 = await popup();
 ok(!!p3 && p3.dir === 'ltr' && p3.text === p0.text, 'switching back restores the signed-in popup exactly' + (p3 && p3.text !== p0.text ? ': ' + JSON.stringify(p3.text) : ''));
 
+/* A value that is the English source again, only wrapped in bidi isolate marks, is not a translation.
+   German is left to right, so bidi() adds nothing of its own: any isolate mark on the page came from a
+   value that was accepted as a translation. Plant one for a nav label and re-render. */
+await pickUnder('de');
+await page.evaluate(() => {
+  window.EONTR = window.EONTR || {};
+  window.EONTR.de = window.EONTR.de || {};
+  window.EONTR.de['Home'] = '\u2066Home\u2069';
+  location.hash = '#/about';
+});
+await new Promise((r) => setTimeout(r, 900));
+await page.evaluate(() => { location.hash = '#/'; });
+await new Promise((r) => setTimeout(r, 900));
+const planted = await page.evaluate(() => ({
+  text: document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 4000),
+  marks: /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/.test(document.body.innerText)
+}));
+ok(!planted.marks, 'an English value wrapped in isolate marks is not taken as a translation' + (planted.marks ? ': the page carries the marks' : ''));
+ok(/Home/.test(planted.text), 'the planted label falls back to the plain English string');
+await page.evaluate(() => { try { delete window.EONTR.de['Home']; } catch (e) {} });
+await pickUnder('en');
+await pickUnder('en');
+
 await closePopup();
 await page.evaluate(() => { try { localStorage.removeItem('aethon_token'); } catch (e) {} });
 
