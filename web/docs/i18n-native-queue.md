@@ -35,3 +35,19 @@ The word choice is decided; the grammar around it is mechanical and is the part 
 
 Every one of these four packs carries the machine-translation disclosure line, so none of it is presented as
 checked by a native speaker.
+
+## Before you judge a locale fix in your own browser
+
+A locale fix can look like it did not ship when it did. The service worker serves a language pack from the
+cache and refreshes it in the background on every load, so the load that refreshes it still shows the old
+words and the next one shows the new. On a real build change the cache name changes and `activate()` drops
+the old cache, but a page already open under the previous worker can still have fetched the old pack before
+the new worker claimed it.
+
+So: reload once and look again before concluding a fix failed, and use a fresh profile (or a private window)
+when you want to see the shipped bytes immediately. Measured 8 December 2026 while checking the Mongolian
+tab label: a profile that had loaded the app before showed the previous wording, a fresh profile showed the
+new wording on its first load, and the same profile showed the new wording after a reload.
+
+This is also why a fix reported as live needs its caveat said out loud: "the Mongolian tab is fixed" is
+false in a tab that is already open, and true after one reload.
