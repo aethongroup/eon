@@ -92,7 +92,7 @@ export function stampPrecache(src = SRC) {
 export function contentFingerprint(src = SRC) {
   const h = crypto.createHash('sha256');
   for (const rel of walk(src).sort()) {
-    if (rel === 'sw.js' || rel === 'index.html') continue;
+    if (rel === 'sw.js' || rel === 'index.html' || rel === 'version.json') continue;
     h.update(rel); h.update('\0'); h.update(fs.readFileSync(path.join(src, rel)));
   }
   return h.digest('hex').slice(0, 8);
@@ -126,23 +126,50 @@ export function stampBuildMeta(src = SRC, rootDir = root) {
   return `${build}-${fp}`;
 }
 
+export function computeCacheName(src = SRC, rootDir = root) {
+  const h = crypto.createHash('sha256');
+  for (const rel of walk(src).sort()) {
+    /* version.json names the cache, so hashing it into the cache name would never settle */
+    if (rel === 'sw.js' || rel === 'version.json') continue;
+    h.update(rel); h.update('\0'); h.update(fs.readFileSync(path.join(src, rel)));
+  }
+  const build = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8')).build;
+  return `eon-${build}-${h.digest('hex').slice(0, 8)}`;
+}
+
 export function stampCacheName(src = SRC, rootDir = root) {
   stampAssetVersions(src);
   stampBuildMeta(src, rootDir);
   stampPrecache(src);
   const swPath = path.join(src, 'sw.js');
-  let sw = fs.readFileSync(swPath, 'utf8');
-  const h = crypto.createHash('sha256');
-  for (const rel of walk(src).sort()) {
-    if (rel === 'sw.js') continue;
-    h.update(rel); h.update('\0'); h.update(fs.readFileSync(path.join(src, rel)));
-  }
-  const build = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8')).build;
-  const want = `eon-${build}-${h.digest('hex').slice(0, 8)}`;
+  const sw = fs.readFileSync(swPath, 'utf8');
+  const want = computeCacheName(src, rootDir);
   const re = /var CACHE = '[^']*';/;
   if (!re.test(sw)) throw new Error('sw.js has no `var CACHE = ...` line to stamp');
   const next = sw.replace(re, `var CACHE = '${want}';`);
   if (next !== sw) fs.writeFileSync(swPath, next);
+  return want;
+}
+
+/* /version.json is the machine-readable form of the stamp the page carries: one file a drift check can read
+   without parsing HTML, written from the same values that stamp the page and the cache name. A page that
+   answers 200 with HTML where JSON was asked for is the worst shape for a check - it sees a hit and reads
+   nothing - so this file is written at stamp time rather than produced on the fly. */
+export function expectedVersionJson(src = SRC, rootDir = root) {
+  const v = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8'));
+  return {
+    name: 'eon',
+    product: v.product,
+    build: v.build,
+    fingerprint: contentFingerprint(src),
+    cache: computeCacheName(src, rootDir),
+    source: 'tools/sync-builds.mjs'
+  };
+}
+export function writeVersionJson(cacheName, src = SRC, rootDir = root) {
+  const want = expectedVersionJson(src, rootDir);
+  if (cacheName) want.cache = cacheName;
+  fs.writeFileSync(path.join(src, 'version.json'), JSON.stringify(want, null, 2) + '\n');
   return want;
 }
 /* importing this file (the service worker test does) must not sync anything */
@@ -159,6 +186,19 @@ const stampDrift = isMain && check ? [
   ...(fingerprintMetaValue() !== contentFingerprint() ? [{ have: fingerprintMetaValue(), want: contentFingerprint(), what: 'content fingerprint' }] : [])
 ] : [];
 const cacheName = isMain && !check ? stampCacheName() : null;
+const versionJsonPath = path.join(SRC, 'version.json');
+const versionJsonDrift = isMain && check ? (() => {
+  const want = JSON.stringify(expectedVersionJson(), null, 2) + '\n';
+  const have = fs.existsSync(versionJsonPath) ? fs.readFileSync(versionJsonPath, 'utf8') : null;
+  if (have === want) return [];
+  const haveJson = (() => { try { return JSON.parse(have); } catch { return null; } })();
+  if (!haveJson) return [{ detail: have === null ? 'missing' : 'not JSON' }];
+  const wantJson = JSON.parse(want);
+  const diff = Object.keys(wantJson).filter(k => String(haveJson[k]) !== String(wantJson[k]))
+    .map(k => `${k} says ${haveJson[k]}, the source produces ${wantJson[k]}`);
+  return [{ detail: diff.length ? diff.join('; ') : 'formatting differs' }];
+})() : [];
+if (isMain && !check) writeVersionJson(cacheName);
 if (!isMain) { /* imported for stampCacheName only */ }
 else {
 const drift = [];
@@ -181,7 +221,11 @@ if (check) {
       typedVersions.map(v => `${v.file}: ?v=${v.have}, the file hashes to ${v.want}`).join('\n  '));
     process.exit(1);
   }
+  if (versionJsonDrift.length) {
+    console.error(`version.json disagrees with the build: ${versionJsonDrift[0].detail} - run "node tools/sync-builds.mjs"`);
+    process.exit(1);
+  }
   if (drift.length) { console.error('Build drift: run "node tools/sync-builds.mjs"\n  ' + drift.join('\n  ')); process.exit(1); }
-  console.log('builds in sync, every asset version derived from its file');
+  console.log('builds in sync, every asset version derived from its file, version.json matches the stamp');
 } else console.log((drift.length ? `synced ${drift.length} file(s)` : 'already in sync') + `, cache ${cacheName}`);
 }

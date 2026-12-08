@@ -1,0 +1,8 @@
+{
+  "name": "eon",
+  "product": "1.12.7",
+  "build": "0.83",
+  "fingerprint": "ff41464c",
+  "cache": "eon-0.83-2bb789da",
+  "source": "tools/sync-builds.mjs"
+}

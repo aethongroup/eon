@@ -31,14 +31,23 @@ async function read() {
   const page = { id: (html.match(/<meta name="build" content="([^"]*)">/)?.[1] || ''), fp: (html.match(/<meta name="fingerprint" content="([^"]*)">/)?.[1] || '') };
   const health = JSON.parse((await get(base + '/api/health')) || '{}');
   const sw = split(((await get(base + '/sw.js')) || '').match(/eon-([0-9]+\.[0-9]+-[0-9a-f]{6,})/)?.[1]);
-  return { page, health: { id: String(health.build || ''), version: String(health.version || '') }, sw };
+  /* /version.json is the machine-readable stamp. A 200 that carries HTML - the site's fallback page - is the
+     worst answer a drift check can get: a hit that reads nothing. So it is parsed, and a body that is not JSON
+     fails the deploy just as loudly as a wrong build id. */
+  const versionRaw = (await get(base + '/version.json')) || '';
+  let versionJson = null;
+  try { versionJson = JSON.parse(versionRaw); } catch { versionJson = null; }
+  const vjson = { isJson: !!versionJson, bytes: versionRaw.length,
+    id: String((versionJson && versionJson.build) || ''), fp: String((versionJson && versionJson.fingerprint) || '') };
+  return { page, health: { id: String(health.build || ''), version: String(health.version || '') }, sw, vjson };
 }
 
 const deadline = Date.now() + waitFor * 1000;
 let last = null, ok = false;
 while (Date.now() < deadline) {
   last = await read();
-  ok = last.page.id === want && last.health.id === want && last.sw.id === want;
+  ok = last.page.id === want && last.health.id === want && last.sw.id === want &&
+       last.vjson.isJson && last.vjson.id === want && last.vjson.fp === last.page.fp;
   if (ok) break;
   await new Promise((r) => setTimeout(r, 5000));
 }
@@ -48,6 +57,12 @@ console.log(`disk             build id ${want} (VERSION.json)`);
 console.log(line('served page', last.page.id, last.page.fp));
 console.log(line('served worker', last.sw.id, last.sw.fp, 'cache hash (includes index.html)'));
 console.log(line('build endpoint', last.health.id, ''));
+if (!last.vjson.isJson) {
+  console.log(`  version.json     answered with ${last.vjson.bytes} bytes of something that is not JSON`);
+} else {
+  console.log(line('version.json', last.vjson.id, last.vjson.fp, 'content fingerprint'));
+  if (last.vjson.fp !== last.page.fp) console.log(`  version.json     fingerprint ${last.vjson.fp} does not match the page's ${last.page.fp}`);
+}
 if (last.health.version && last.health.version !== JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).product) {
   console.log(`  build endpoint  product ${last.health.version} does not match VERSION.json product`);
   ok = false;
