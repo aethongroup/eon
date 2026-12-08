@@ -12,7 +12,7 @@
 // where its pieces actually landed.
 //
 // Usage
-//   node rtl-bidi-check.mjs                        # scan public/i18n, measure what users see
+//   node rtl-bidi-check.mjs                        # scan the packs in public/i18n (*.js, or *.json), measure what users see
 //   node rtl-bidi-check.mjs --locales ar,he,fa     # a locale set
 //   node rtl-bidi-check.mjs --no-wrap              # raw values: reproduces a flip
 //   node rtl-bidi-check.mjs --string "…" --dir rtl # one string
@@ -214,11 +214,22 @@ if (mode === 'string') {
   items.push({ locale: arg('locale', '(arg)'), key: '(string)', text: arg('string', ''), dir: arg('dir', 'rtl') });
 } else {
   const root = arg('i18n', 'public/i18n');
-  for (const f of fs.readdirSync(root).filter(f => f.endsWith('.json'))) {
-    const loc = f.replace(/\.json$/, '');
+  /* The packs are scripts, not JSON: each one assigns window.EONTR["<locale>"] = {...}. Read the
+     assignment's object literal, so the check walks the packs the page actually loads. A directory
+     of plain .json is still read, for a tree that keeps them that way. */
+  const packs = fs.readdirSync(root).filter(f => f.endsWith('.js') || f.endsWith('.json')).sort();
+  for (const f of packs) {
+    const loc = f.replace(/\.(js|json)$/, '');
     if (loc === 'index' || loc === 'notice') continue;
     if (locales && !locales.includes(loc)) continue;
-    const d = JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+    const raw = fs.readFileSync(path.join(root, f), 'utf8');
+    let d;
+    if (f.endsWith('.json')) d = JSON.parse(raw);
+    else {
+      const m = raw.match(/window\.EONTR\s*\[\s*["'][^"']+["']\s*\]\s*=\s*(\{[\s\S]*\})\s*;?\s*\)?\s*;?\s*$/);
+      if (!m) continue;
+      try { d = JSON.parse(m[1]); } catch { continue; }
+    }
     for (const [k, v] of Object.entries(d)) {
       if (typeof v !== 'string' || !/[:\-\u2013\/]/.test(v)) continue;
       items.push({ locale: loc, key: k, text: v, dir: RTL_DEFAULT.includes(loc) ? 'rtl' : 'ltr' });
