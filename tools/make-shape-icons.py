@@ -29,8 +29,9 @@ def icon(size, fill=FILL):
     c.paste(s, ((size - s.width) // 2, (size - s.height) // 2), s)
     return c
 
+# favicon-16/32/48 and favicon.ico are not here: the tab icon is a drawing of its own, in output pixels,
+# and tools/make-favicons.py owns it. Writing them from this glyph left a stale tab icon behind every run.
 targets = [('web/public/icon-512.png', 512), ('web/public/icon-192.png', 192),
-           ('web/public/favicon-48.png', 48), ('web/public/favicon-32.png', 32), ('web/public/favicon-16.png', 16),
            ('desktop/icon.png', 512), ('desktop/tray.png', 32), ('desktop/tray@2x.png', 64)]
 dens = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
 for d, p in dens.items():
@@ -39,5 +40,4 @@ for d, p in dens.items():
 for path, size in targets:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     icon(size).save(path)
-icon(48).save('web/public/favicon.ico', format='ICO', sizes=[(16, 16), (32, 32), (48, 48)])
-print('shape-only icons written:', len(targets) + 1)
+print('shape-only icons written:', len(targets))
