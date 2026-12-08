@@ -6,11 +6,13 @@
 
    A typical turn (about 1,200 in / 60 out) is 23 neurons. The worst case this code allows is larger: memory is
    cut at 24 rows of 300 characters, history at nine turns, and max_tokens is 1,200, which is roughly 4,200 input
-   and 1,200 output tokens, or 109 neurons. The Free pool is 10,000 neurons a day shared with three other DATUM
-   products, so EON takes a quarter, 2,500: 2,500 / 109 = 22.9, and 22 turns of the worst case is 2,398 neurons.
+   and 1,200 output tokens, or 109 neurons. The free allocation is documented at 10,000 neurons a day, shared
+   with three other DATUM products, and UNVERIFIED as a hard ceiling: 6-7 December usage ran two to four times
+   above it and requests kept succeeding. So EON takes a conservative quarter, 2,500: 2,500 / 109 = 22.9, and
+   22 turns of the worst case is 2,398 neurons.
 
-   A cap of 100 would have been 10,900 neurons on a heavy day, more than the whole pool, which is how one product
-   starves the other three.
+   A cap of 100 would have been 10,900 neurons on a heavy day, more than the documented allocation for the whole
+   account, which is how one product starves the other three.
 
    The ceiling is 22 turns a day. The base allowance is 14 of those; a demo session releases up to the remaining 8
    for one sitting (docs/brain-session-allowance.md), and the two together are still the 22 the share was priced at. */
