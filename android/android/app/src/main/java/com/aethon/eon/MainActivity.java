@@ -24,22 +24,94 @@ import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+    /* The manifest declares six permissions; INTERNET is normal and has no dialog. The other four are asked
+       here with the real system dialogs, one at a time, in this order, the first time the app opens. A screen
+       that lists them is what the person asked us to stop showing, and a single bulk request on ColorOS gets
+       denied by reflex, so each dialog is answered before the next one is raised. */
+    private static final String[] ASK_ORDER = {"notif", "camera", "mic", "geo"};
+    private static final int ASK_CODE = 4242;
+    private final java.util.ArrayDeque<String> askQueue = new java.util.ArrayDeque<String>();
+    private String asking = null;
+
     private String[] runtimeFor(String id) {
         switch (id) {
             case "camera": return new String[]{Manifest.permission.CAMERA};
             case "mic": return new String[]{Manifest.permission.RECORD_AUDIO};
             case "geo": return new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
-            case "contacts": return new String[]{Manifest.permission.READ_CONTACTS};
-            case "media":
-                return Build.VERSION.SDK_INT >= 33
-                    ? new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO}
-                    : new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
+            /* Declared in the manifest and never asked for at runtime until now: the notifications dialog was
+               only reachable from the local-notifications plugin, on one screen, if the person found it. The
+               string literal is used so the code compiles below API 33, where the constant does not exist. */
+            case "notif":
+                return Build.VERSION.SDK_INT >= 33 ? new String[]{"android.permission.POST_NOTIFICATIONS"} : null;
             default: return null;
         }
     }
     private boolean granted(String[] p) {
+        if (p == null) return true;
         for (String s : p) if (ContextCompat.checkSelfPermission(this, s) != PackageManager.PERMISSION_GRANTED) return false;
         return true;
+    }
+    private boolean anyGranted(String[] p) {
+        if (p == null) return true;
+        for (String s : p) if (ContextCompat.checkSelfPermission(this, s) == PackageManager.PERMISSION_GRANTED) return true;
+        return false;
+    }
+    /* Location is satisfied by either precision, so "granted" there means one of the two, not both. */
+    private boolean done(String id) {
+        String[] p = runtimeFor(id);
+        if (p == null) return true;
+        return id.equals("geo") ? anyGranted(p) : granted(p);
+    }
+    private boolean asked(String id) {
+        return getSharedPreferences("eonperm", MODE_PRIVATE).getBoolean(id, false);
+    }
+    /* Asked once and refused with no rationale left to show: Android will not raise the dialog again, so the
+       only honest thing left is a line that points at App info. Everywhere else the dialog comes back. */
+    private boolean blocked(String id) {
+        String[] p = runtimeFor(id);
+        if (p == null || done(id) || !asked(id)) return false;
+        return !ActivityCompat.shouldShowRequestPermissionRationale(this, p[0]);
+    }
+    /* One dialog at a time: raise the next permission that is neither granted nor permanently blocked. */
+    private void askNext() {
+        if (asking != null) return;
+        while (!askQueue.isEmpty()) {
+            String id = askQueue.poll();
+            String[] p = runtimeFor(id);
+            if (p == null || done(id) || blocked(id)) continue;
+            asking = id;
+            getSharedPreferences("eonperm", MODE_PRIVATE).edit().putBoolean(id, true).apply();
+            try { ActivityCompat.requestPermissions(this, p, ASK_CODE); }
+            catch (Throwable t) { asking = null; }
+            return;
+        }
+    }
+    private void ask(final String... ids) {
+        runOnUiThread(new Runnable() { public void run() {
+            for (String id : ids) if (id != null && runtimeFor(id) != null && !askQueue.contains(id)) askQueue.add(id);
+            askNext();
+        }});
+    }
+    private void askAll() { ask(ASK_ORDER); }
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != ASK_CODE) return;
+        final String id = asking;
+        asking = null;
+        if (id != null) {
+            final boolean ok = done(id);
+            getSharedPreferences("eonperm", MODE_PRIVATE).edit().putBoolean(id, true).apply();
+            try {
+                getBridge().getWebView().post(new Runnable() { public void run() {
+                    try {
+                        getBridge().getWebView().evaluateJavascript(
+                            "window.eonPermResult&&window.eonPermResult('" + id + "'," + ok + ")", null);
+                    } catch (Throwable t) {}
+                }});
+            } catch (Throwable t) {}
+        }
+        askNext();
     }
     private boolean usageGranted() {
         try {
@@ -77,6 +149,45 @@ public class MainActivity extends BridgeActivity {
         try { startActivity(i); } catch (Exception e) {
             try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e2) {}
         }
+    }
+
+    /* Fullscreen, the way he asked for it: the system bars hidden, not drawn under. The page keeps its
+       safe-area padding from env(safe-area-inset-*), so the cutout, the rounded corners and the gesture area
+       still keep content clear; hiding the bars does not mean running content off the edge. Android brings
+       the bars back on a swipe from the edge, which is the expected behaviour, so nothing here traps them. */
+    private void goFullscreen() {
+        try {
+            android.view.Window w = getWindow();
+            if (w == null) return;
+            if (Build.VERSION.SDK_INT >= 30) {
+                w.setDecorFitsSystemWindows(false);
+                android.view.WindowInsetsController c = w.getInsetsController();
+                if (c != null) {
+                    c.hide(android.view.WindowInsets.Type.systemBars());
+                    c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                }
+            } else {
+                android.view.View d = w.getDecorView();
+                if (d != null) d.setSystemUiVisibility(
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            }
+        } catch (Throwable t) { mark("no-fullscreen"); }
+    }
+    @Override
+    public void onResume() {
+        super.onResume();
+        goFullscreen();
+    }
+    /* A permission dialog, the notification shade or the keyboard can bring the bars back: re-hide on focus. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) goFullscreen();
     }
 
     /* Startup timing, so a slow first paint can be attributed instead of guessed at: every line below
@@ -139,11 +250,8 @@ public class MainActivity extends BridgeActivity {
             public String status() {
                 JSONObject o = new JSONObject();
                 try {
-                    for (String id : new String[]{"camera", "mic", "geo", "contacts", "media"}) {
-                        String[] p = runtimeFor(id);
-                        boolean g = id.equals("geo") ? (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) : granted(p);
-                        boolean asked = getSharedPreferences("eonperm", MODE_PRIVATE).getBoolean(id, false);
-                        o.put(id, g ? "granted" : (asked && !ActivityCompat.shouldShowRequestPermissionRationale(MainActivity.this, p[0]) ? "denied" : (asked ? "denied" : "default")));
+                    for (String id : new String[]{"camera", "mic", "geo", "notif"}) {
+                        o.put(id, done(id) ? "granted" : (blocked(id) ? "denied" : "default"));
                     }
                     o.put("allfiles", Build.VERSION.SDK_INT >= 30 ? (Environment.isExternalStorageManager() ? "granted" : "default") : "default");
                     o.put("notifaccess", listenerGranted() ? "granted" : "default");
@@ -155,16 +263,16 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception e) {}
                 return o.toString();
             }
+            /* Called at the moment of use, from the action that needs the permission: the real dialog, not a
+               card. Anything that has no runtime dialog (battery, overlay, notification access) opens its own
+               system settings page, which is the only correct route for those. */
             @JavascriptInterface
             public void request(final String id) {
-                final String[] p = runtimeFor(id);
-                runOnUiThread(new Runnable() { public void run() {
-                    if (p != null) {
-                        getSharedPreferences("eonperm", MODE_PRIVATE).edit().putBoolean(id, true).apply();
-                        ActivityCompat.requestPermissions(MainActivity.this, p, 4242);
-                    } else launch(settingsFor(id));
-                }});
+                if (runtimeFor(id) != null) { ask(id); return; }
+                runOnUiThread(new Runnable() { public void run() { launch(settingsFor(id)); } });
             }
+            @JavascriptInterface
+            public void requestAll() { askAll(); }
             @JavascriptInterface
             public void open(final String id) {
                 runOnUiThread(new Runnable() { public void run() { launch(settingsFor(id)); } });
@@ -183,6 +291,14 @@ public class MainActivity extends BridgeActivity {
             @JavascriptInterface
             public void markFocus() { MainActivity.mark(focusLine()); }
         }, "eonAndroid");
+        /* First open: the real dialogs, one after another, instead of a card that lists them. */
+        try {
+            if (!getSharedPreferences("eonperm", MODE_PRIVATE).getBoolean("firstOpenDone", false)) {
+                getSharedPreferences("eonperm", MODE_PRIVATE).edit().putBoolean("firstOpenDone", true).apply();
+                getBridge().getWebView().postDelayed(new Runnable() { public void run() { askAll(); } }, 900);
+            }
+        } catch (Throwable t) { mark("no-first-open-permissions"); }
+        goFullscreen();
         mark("onCreate-done");
     }
 }

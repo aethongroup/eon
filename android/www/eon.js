@@ -844,7 +844,16 @@ function permSettings(){
   toast(L('Open your browser site settings for this page and allow Notifications.','افتح إعدادات الموقع في المتصفح واسمح بالإشعارات.'))
 }
 async function notify(title,body,force){
-  await permRead();if(PS.n!=='granted')return false;
+  await permRead();
+  /* The moment of use: if the dialog was never answered, ask it here instead of dropping the notification and
+     leaving the person to find a screen. A permanent refusal is not asked again; notify() just stays quiet. */
+  if(PS.n==='default'){
+    try{
+      if(isAnd()&&LN()){var rq=await LN().requestPermissions();PS.n=rq&&rq.display==='granted'?'granted':(rq&&rq.display==='denied'?'denied':'default')}
+      else if(window.Notification){PS.n=await Notification.requestPermission()}
+    }catch(e){}
+  }
+  if(PS.n!=='granted')return false;
   if(!force&&!document.hidden&&document.hasFocus())return false;
   try{if(isAnd()&&LN())await LN().schedule({notifications:[{id:Math.floor(Math.random()*2e9),title:title,body:body}]});else new Notification(title,{body:body,icon:'icon-192.png'});return true}catch(e){return false}
 }
