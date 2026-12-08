@@ -103,7 +103,7 @@ ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process
 // own version and, when the feed is newer, offers the installer. Without this a desktop install can
 // never hear about a release after the one it shipped with.
 const osKey = () => (process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux');
-const feedUrl = () => process.env.EON_UPDATE_FEED || 'https://datum-dl.aethongroup.workers.dev/version/eon/' + osKey();
+const feedUrl = () => process.env.EON_UPDATE_FEED || 'https://aethon-dl.aethongroup.workers.dev/version/eon/' + osKey();
 function vcmp(a, b) {
   const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
   const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
