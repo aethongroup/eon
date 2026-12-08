@@ -22,8 +22,11 @@ export async function onRequest(context) {
      host or a route that does not exist gets a 200 and believes it got an answer. Only the document
      itself is HTML here; every other path that falls through to the shell answers 404 in JSON. The
      app routes on the hash, so no real path depends on the fallback. */
+  /* Pages answers a real HTML page for /auth/ (the sign-in callback), so the rule is about the shell:
+     a path that has its own document is served, a path that fell through to the app shell is not. */
   const { pathname } = new URL(context.request.url);
-  if (pathname !== '/' && pathname !== '/index.html') {
+  const ownDocument = pathname === '/' || pathname === '/index.html' || pathname === '/auth' || pathname === '/auth/';
+  if (!ownDocument) {
     return new Response(JSON.stringify({ ok: false, error: 'not_found', path: pathname }), {
       status: 404,
       headers: {

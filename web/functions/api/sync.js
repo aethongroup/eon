@@ -1,4 +1,5 @@
 import { J, who, sameOrigin, sha, readJson } from '../_lib.js';
+import { sessionAllowance } from '../_cap.js';
 export async function onRequestGet({ request, env }) {
   if (!sameOrigin(request)) return J({ error: 'forbidden' }, 403);
   if (!env.DB) return J({ error: 'no_db' }, 503);
@@ -6,7 +7,11 @@ export async function onRequestGet({ request, env }) {
   if (!email) return J({ error: 'auth' }, 401);
   const owner = await sha(email);
   const r = await env.DB.prepare('SELECT k, upd, v FROM kv WHERE owner = ? LIMIT 400').bind(owner).all();
-  return J({ ok: true, items: r.results || [] });
+  /* The session allowance rides along: the app needed this call anyway, and a second call on open for two
+     numbers was one of four the page made before it drew anything. */
+  let session = null;
+  try { session = await sessionAllowance(env); } catch (e) { session = null; }
+  return J({ ok: true, items: r.results || [], session });
 }
 export async function onRequestPut({ request, env }) {
   if (!sameOrigin(request, true)) return J({ error: 'forbidden' }, 403);

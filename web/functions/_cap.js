@@ -23,3 +23,25 @@ export const BRAIN_CAP_DEFAULT = 14;
    sitting that day still has room. Two or three sittings of 7 to 11 turns is the shape this is aiming at. */
 export const BRAIN_SESSION_MAX = 8;
 export const brainCap = (env) => Number((env && env.BRAIN_ACCOUNT_CAP) || BRAIN_CAP_DEFAULT);
+
+/* SQLite's datetime() writes "2026-12-08 02:31:38": UTC, but with no zone marker. Date.parse reads that as
+   LOCAL time, which in Cairo is two hours out and can make an open session look expired. Real ISO UTC. */
+const isoUtc = (v) => { const s = String(v || ''); return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? s.replace(' ', 'T') + 'Z' : s; };
+
+/* The demo session allowance that is open right now. Read here so /api/session and /api/sync cannot disagree,
+   and so the app can take it with the sync it was making anyway instead of a second call on open. */
+export async function sessionAllowance(env) {
+  const base = brainCap(env);
+  let extra = 0, until = '';
+  if (env && env.DB) {
+    try {
+      const rows = await env.DB.prepare('SELECT until, extra FROM brain_session_allowance').all();
+      const now = Date.now();
+      (rows && rows.results ? rows.results : []).forEach((r) => {
+        if (Date.parse(r.until) > now) { extra += Number(r.extra) || 0; if (r.until > until) until = r.until; }
+      });
+      extra = Math.min(extra, BRAIN_SESSION_MAX);
+    } catch (e) { /* no table yet: no session */ }
+  }
+  return { extra, until: isoUtc(until), cap: base + extra };
+}

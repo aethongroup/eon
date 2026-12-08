@@ -224,7 +224,7 @@ async function sync(pull){
   try{
     var changed=false,srv={};
     var r=await fetch('/api/sync',{headers:hdr()});if(r.status===401){syncState='auth';syncing=false;return}if(!r.ok)throw 0;
-    var d=await r.json();(d.items||[]).forEach(function(it){srv[it.k]=it});
+    var d=await r.json();if(d&&d.session)setSess(Number(d.session.extra)||0,d.session.until||'');(d.items||[]).forEach(function(it){srv[it.k]=it});
     Object.keys(srv).forEach(function(k){var it=srv[k];
       if(k.indexOf('e:')===0){var id=k.slice(2),loc=DB.entities[id],lu=loc?(loc.upd||0):(DB.tomb[id]||0);
         if(it.upd>lu){if(it.v==null){if(loc){delete DB.entities[id];delete SIGS[id];changed=true}DB.tomb[id]=it.upd}else{try{var e=JSON.parse(it.v);e.upd=it.upd;DB.entities[id]=e;delete DB.tomb[id];SIGS[id]=undefined;changed=true}catch(x){}}}}
@@ -285,7 +285,6 @@ function setSess(extra,until){if(typeof extra!=='number')return;var next={extra:
 function srvCap(){return Math.max(0,Number(DB&&DB.cap)||0)}
 function setCap(c){c=Number(c)||0;if(c<1)return;if(Number(DB.cap)===c)return;DB.cap=c;save()}
 function capOf(e){var c=srvCap();return c>0?Math.min(e.limits.daily_calls,c):e.limits.daily_calls}
-async function sessLoad(){try{var r=await fetch('/api/session');var d=await r.json();if(d&&d.ok){setSess(Number(d.extra)||0,d.until||'');setCap(d.cap);render()}}catch(e){}}
 function budget(e){
   var day=new Date().toISOString().slice(0,10);if(!e.usage||e.usage.day!==day)e.usage={day:day,n:0};
   return e.usage.n<capOf(e)
@@ -1289,13 +1288,17 @@ function kbTrack(){
   });
   set();
 }
-load();sessLoad();kbTrack();window.addEventListener('hashchange',function(){window.scrollTo(0,0);render()});
+load();kbTrack();window.addEventListener('hashchange',function(){window.scrollTo(0,0);render()});
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',render);
 function d_has(d){return !!(d&&d.email)}
-window.addEventListener('datum-auth',function(e){try{var d=e&&e.detail;if(d&&!d.email){relState.loaded=false;msgState.items=[];fedState.profiles=[]}}catch(x){};if(d_has(d)){try{sync(true)}catch(x){}};render()});
+/* the account control reports who is signed in on every load; that is not a reason to spend a
+   sync before the page has finished drawing. The first interaction (or the 20s fallback below)
+   pulls, and by then firstTouch is set, so a sign-in that happens later still pulls at once. */
+var firstTouch=false;
+window.addEventListener('datum-auth',function(e){try{var d=e&&e.detail;if(d&&!d.email){relState.loaded=false;msgState.items=[];fedState.profiles=[]}}catch(x){};if(d_has(d)&&firstTouch){try{sync(true)}catch(x){}};render()});
 /* The shared account control signals with datum-auth, handled on the line above; nothing fires the old
    aethon-auth event now that EON keeps no copy of the sign-in module, so there is no listener for it. */
-setTimeout(function(){if(tok())sync(true)},1200);
+/* no boot sync: the pull waits for the first interaction (or 20s), set up at the end of this file */
 
 /* translate the shared sign-in popup text (its own file only knows EN/AR) */
 (function(){var busy=0;function fix(){if(busy||lang==='en')return;busy=1;try{document.querySelectorAll('[class*="aeth"]').forEach(function(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n;while(n=w.nextNode()){var v=n.textContent,k=v.trim();if(k){var t=T(k);if(t!==k)n.textContent=v.replace(k,t)}}r.querySelectorAll('[aria-label],[title]').forEach(function(e){['aria-label','title'].forEach(function(a){var v=e.getAttribute(a);if(v&&T(v)!==v)e.setAttribute(a,T(v))})})})}catch(e){}busy=0}
@@ -1313,7 +1316,12 @@ loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event
    a hang. The frame callback still gives the accurate paint instant when frames do run; a timer is the floor,
    and it only fires if the frame path did not get there first. */
 try{requestAnimationFrame(function(){requestAnimationFrame(function(){try{eonAnnounceUp()}catch(e){}})})}catch(e){}
-setTimeout(function(){try{eonAnnounceUp()}catch(e){}},600);setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
+setTimeout(function(){try{eonAnnounceUp()}catch(e){}},600);setTimeout(function(){try{firstOpen()}catch(e){}},140);/* The open used to cost four Function calls before the first paint: session, sync, version and the account's
+   own identity read. The session numbers now ride with sync, sync waits until the person does something (or
+   twenty seconds pass), and the version check runs five minutes in, not two and a half seconds. */
+setTimeout(function(){try{otaCheck()}catch(e){}},3e5);setInterval(function(){try{otaCheck()}catch(e){}},216e5);(function(){var fired=0;function go(){if(fired)return;fired=1;firstTouch=true;try{if(tok())sync(true)}catch(e){}}
+['pointerdown','keydown','touchstart'].forEach(function(t){window.addEventListener(t,go,{once:true,passive:true})});
+setTimeout(go,2e4)})();document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
 /* The floor: independent of the language pack and of painted frames. Timers keep running in the WebView while
    frames do not, so this is the one path that cannot be starved by the launch hand-off. */
 try{setTimeout(function(){try{eonAnnounceUp()}catch(e){}},1500)}catch(e){}

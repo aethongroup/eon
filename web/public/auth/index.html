@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Signing in · DATUM</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0d16">
+<link rel="icon" href="/eon-mark.png">
+<!-- /auth answers a 308 to /auth/ on Pages and the query string survives it, which is why the
+     registered redirect can stay without the trailing slash. Do not "fix" the hop by moving
+     this file: it would mean re-registering every client's redirect.
+     The callback captures the code and clears it from the address bar BEFORE any other
+     script on this page runs. The shared modal reads ?code on load and would spend it,
+     so this block stays first in the head and this page never loads the modal. -->
+<script>
+window.__OAUTH_GOT = (function () {
+  var out = { code: "", state: "", error: "", error_description: "" };
+  try {
+    var q = new URLSearchParams(location.search);
+    out.code = q.get("code") || "";
+    out.state = q.get("state") || "";
+    out.error = q.get("error") || "";
+    out.error_description = q.get("error_description") || "";
+    if (out.code || out.error) {
+      var u = new URL(location.href);
+      ["code", "state", "error", "error_description", "error_uri"].forEach(function (k) { u.searchParams.delete(k); });
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    }
+  } catch (e) {}
+  return out;
+})();
+</script>
+<style>
+  :root{--bg:#0a0d16;--card:rgba(255,255,255,.045);--bd:rgba(255,255,255,.12);--fg:#eef1fb;--mut:#9aa3bf;--a:#7c8cff}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 50% 0%,#141a2e 0%,var(--bg) 60%);color:var(--fg);font:16px/1.6 "Exo 2",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+  .card{width:100%;max-width:440px;padding:34px 24px 28px;border-radius:26px;background:var(--card);border:1px solid var(--bd);backdrop-filter:blur(12px);text-align:center}
+  img{width:52px;height:52px;display:block;margin:0 auto 16px;border-radius:14px}
+  h1{font-size:1.2rem;margin:0 0 8px;font-weight:700}
+  p{margin:6px 0 0;color:var(--mut);word-break:break-word}
+  .detail{margin-top:12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d2ea;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;text-align:start;word-break:break-all}
+  .detail[hidden]{display:none}
+  .btn{display:inline-flex;align-items:center;justify-content:center;margin-top:22px;padding:13px 22px;border-radius:999px;background:linear-gradient(180deg,#8f9cff,#5d6bf0);color:#08101f;font-weight:800;text-decoration:none}
+  .btn[hidden]{display:none}
+  .ar{direction:rtl;font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin-top:10px}
+  .spin{width:22px;height:22px;margin:0 auto 14px;border-radius:50%;border:2px solid rgba(255,255,255,.18);border-top-color:#8f9cff;animation:sp .9s linear infinite}
+  .spin[hidden]{display:none}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<main class="card" role="status" aria-live="polite">
+  <img src="/eon-mark.png" alt="DATUM">
+  <div class="spin" id="sp"></div>
+  <h1 id="h">Signing you in…</h1>
+  <p id="m">One moment while DATUM hands your session back to the app.</p>
+  <p class="ar" id="mar" dir="rtl">لحظة واحدة وبنرجّع تسجيل الدخول للتطبيق.</p>
+  <div class="detail" id="d" hidden></div>
+  <a class="btn" id="b" href="/" hidden>Back to DATUM</a>
+</main>
+<script>
+(function () {
+  var el = {
+    sp: document.getElementById("sp"),
+    h: document.getElementById("h"),
+    m: document.getElementById("m"),
+    mar: document.getElementById("mar"),
+    d: document.getElementById("d"),
+    b: document.getElementById("b")
+  };
+  function show(title, msg, arabic, detail) {
+    el.sp.hidden = true;
+    el.h.textContent = title;
+    el.m.textContent = msg;
+    el.mar.textContent = arabic || "";
+    el.mar.style.display = arabic ? "" : "none";
+    if (detail) { el.d.textContent = detail; el.d.hidden = false; }
+    el.b.hidden = false;
+  }
+  function safeNext(n) {
+    n = String(n || "");
+    if (!/^\//.test(n) || /^\/\//.test(n)) return "/";
+    if (/^\/auth(\/|\?|$)/.test(n)) return "/";
+    return n;
+  }
+  /* The origin table and the PKCE helpers are one file. Try this site's own copy first, then
+     the canonical one on datumhq, so a product that has not copied the file yet still works. */
+  function fromOwn(res) {
+    var s = document.createElement("script");
+    s.src = "/datum-oauth.v1.js";
+    s.onload = function () { window.DATUM_OAUTH ? res(window.DATUM_OAUTH) : fromCanon(res); };
+    s.onerror = function () { fromCanon(res); };
+    document.head.appendChild(s);
+  }
+  function fromCanon(res) {
+    var s = document.createElement("script");
+    s.src = "https://datumhq.pages.dev/datum-oauth.v1.js";
+    s.onload = function () { res(window.DATUM_OAUTH || null); };
+    s.onerror = function () { res(null); };
+    document.head.appendChild(s);
+  }
+  function withLib() {
+    if (window.DATUM_OAUTH) return Promise.resolve(window.DATUM_OAUTH);
+    return new Promise(fromOwn);
+  }
+  var got = window.__OAUTH_GOT || {};
+  withLib().then(function (D) {
+    if (!D) {
+      show("Sign-in did not finish", "The DATUM sign-in script could not load. Try again from the app.", "لم يكتمل تسجيل الدخول. حاول مرة أخرى من التطبيق.", "datum-oauth.v1.js did not load");
+      return;
+    }
+    /* The provider's code, in the person's own words. A code we do not know falls back to
+       the provider's raw string instead of inventing a meaning for it. */
+    var REASON = {
+      access_denied: ["You cancelled the sign-in", "Nothing was changed. Sign in again when you are ready.", "لقد ألغيت تسجيل الدخول. لم يتغيّر شيء. سجّل الدخول متى أردت."],
+      invalid_request: ["That sign-in link was not valid", "Start again from the app's sign-in button.", "رابط تسجيل الدخول غير صالح. ابدأ من جديد من زر الدخول."],
+      server_error: ["DATUM had a problem", "The sign-in could not finish. Try again in a moment.", "حدثت مشكلة في DATUM. حاول مرة أخرى بعد لحظة."],
+      temporarily_unavailable: ["DATUM is busy", "The sign-in is not answering right now. Try again in a moment.", "تسجيل الدخول لا يستجيب الآن. حاول مرة أخرى بعد لحظة."],
+      unauthorized_client: ["This app cannot sign in", "It is not allowed to use DATUM sign-in.", "هذا التطبيق غير مسموح له بتسجيل الدخول عبر DATUM."],
+      unsupported_response_type: ["This app's sign-in is not supported", "Start again from the app's sign-in button.", "نوع تسجيل الدخول هذا غير مدعوم. ابدأ من جديد من زر الدخول."],
+      invalid_scope: ["This app asked for more than it may have", "Sign in again from the app.", "طلب التطبيق صلاحية أكبر من المسموح بها. سجّل الدخول مرة أخرى."],
+      login_required: ["Sign-in did not finish", "Start again from the app's sign-in button.", "لم يكتمل تسجيل الدخول. ابدأ من جديد من زر الدخول."],
+      consent_required: ["Sign-in needs your approval", "Start again and approve the app.", "يتطلب تسجيل الدخول موافقتك. ابدأ من جديد ووافق على التطبيق."]
+    };
+    if (got.error) {
+      var kr = REASON[got.error] || ["Sign-in was not completed", "DATUM did not finish the sign-in: " + got.error.replace(/_/g, " ") + ".", "لم يكتمل تسجيل الدخول: " + got.error.replace(/_/g, " ") + "."];
+      show(kr[0], kr[1], kr[2], got.error_description || got.error);
+      return;
+    }
+    if (!got.code) {
+      show("Nothing to finish", "This page completes a sign-in. Open it from the app's sign-in button.", "هذه الصفحة تُكمل عملية تسجيل الدخول. افتحها من زر الدخول في التطبيق.");
+      return;
+    }
+    D.finish(got).then(function (r) {
+      if (r && r.ok) {
+        show("You are signed in", r.email ? ("Signed in as " + r.email + ".") : "Signed in.", r.email ? ("تم تسجيل الدخول باسم " + r.email + ".") : "تم تسجيل الدخول.");
+        el.b.hidden = true;
+        setTimeout(function () { location.replace(safeNext(r.next)); }, 350);
+        return;
+      }
+      var map = {
+        no_verifier: ["This browser lost the attempt", "Start again from the app.", "فقد المتصفح المحاولة. ابدأ من جديد من التطبيق."],
+        state_mismatch: ["That attempt did not match", "Start again from the app.", "لم تعد المحاولة مطابقة. ابدأ من جديد من التطبيق."],
+        unknown_origin: ["This address cannot sign in", "Open the app on its main address and sign in from there.", "هذا العنوان غير مسموح له بتسجيل الدخول. افتح التطبيق من عنوانه الأساسي."],
+        network: ["Could not reach DATUM", "Check the connection and start the sign-in again.", "تعذّر الوصول إلى DATUM. تحقّق من الاتصال وحاول مرة أخرى."],
+        no_code: ["Nothing to finish", "This page completes a sign-in. Open it from the app's sign-in button.", "هذه الصفحة تُكمل عملية تسجيل الدخول. افتحها من زر الدخول في التطبيق."]
+      };
+      var k = map[r && r.error] || ["Sign-in did not finish", "DATUM could not complete the sign-in. Try again from the app.", "لم يكتمل تسجيل الدخول. حاول مرة أخرى من التطبيق."];
+      show(k[0], k[1], k[2], (r && (r.description || r.error)) || "");
+    });
+  });
+})();
+</script>
+</body>
+</html>
