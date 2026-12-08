@@ -157,13 +157,16 @@ export function stampCacheName(src = SRC, rootDir = root) {
    nothing - so this file is written at stamp time rather than produced on the fly. */
 export function expectedVersionJson(src = SRC, rootDir = root) {
   const v = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8'));
+  /* Keys say what they hold. An earlier shape had "product" holding a version and "name" holding the
+     product, which reads fine until a shared reader takes .product as the product name - it would not
+     error, it would compare a version to a name. version and build stay separate: one is the product's
+     release number, the other is the build stamp. */
   return {
-    name: 'eon',
-    product: v.product,
+    product: 'eon',
+    version: v.product,
     build: v.build,
     fingerprint: contentFingerprint(src),
-    cache: computeCacheName(src, rootDir),
-    source: 'tools/sync-builds.mjs'
+    cache: computeCacheName(src, rootDir)
   };
 }
 export function writeVersionJson(cacheName, src = SRC, rootDir = root) {

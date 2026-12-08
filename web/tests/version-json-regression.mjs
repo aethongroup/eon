@@ -30,7 +30,11 @@ if (v) {
   ok(v.build === metaBuild, `version.json build equals the page stamp ${metaBuild}`);
   ok(v.fingerprint === metaFp, `version.json fingerprint ${v.fingerprint} equals the page fingerprint ${metaFp}`);
   ok(v.cache === cache, `version.json cache ${v.cache} equals the service worker's ${cache}`);
-  ok(v.product === version.product, `version.json product ${v.product} equals VERSION.json product ${version.product}`);
+  ok(v.product === 'eon', `version.json product is the product name (${v.product}), not a version`);
+  ok(v.version === version.product, `version.json version ${v.version} equals VERSION.json product ${version.product}`);
+  ok(Object.keys(v).sort().join(',') === 'build,cache,fingerprint,product,version',
+    `version.json carries exactly the shared keys (${Object.keys(v).sort().join(',')})`);
+  ok(!('name' in v) && !('source' in v), 'version.json has no name/source keys left over from the first shape');
 }
 
 /* planted control: a stale file has to break the build check, at the level the check sets */

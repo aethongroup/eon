@@ -23,6 +23,7 @@ const waitIdx = argv.indexOf('--wait');
 const waitFor = waitIdx > -1 ? Number(argv[waitIdx + 1] || 45) : 45;
 
 const want = JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).build;
+const wantProduct = JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).product;
 const get = async (u) => { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? r.text() : ''; };
 const split = (v) => { const m = String(v || '').match(/^([0-9]+\.[0-9]+)(?:-([0-9a-f]{6,}))?$/); return { id: m ? m[1] : '', fp: m ? (m[2] || '') : '' }; };
 
@@ -38,7 +39,8 @@ async function read() {
   let versionJson = null;
   try { versionJson = JSON.parse(versionRaw); } catch { versionJson = null; }
   const vjson = { isJson: !!versionJson, bytes: versionRaw.length,
-    id: String((versionJson && versionJson.build) || ''), fp: String((versionJson && versionJson.fingerprint) || '') };
+    id: String((versionJson && versionJson.build) || ''), fp: String((versionJson && versionJson.fingerprint) || ''),
+    product: String((versionJson && versionJson.product) || ''), version: String((versionJson && versionJson.version) || '') };
   return { page, health: { id: String(health.build || ''), version: String(health.version || '') }, sw, vjson };
 }
 
@@ -47,7 +49,8 @@ let last = null, ok = false;
 while (Date.now() < deadline) {
   last = await read();
   ok = last.page.id === want && last.health.id === want && last.sw.id === want &&
-       last.vjson.isJson && last.vjson.id === want && last.vjson.fp === last.page.fp;
+       last.vjson.isJson && last.vjson.id === want && last.vjson.fp === last.page.fp &&
+       last.vjson.product === 'eon' && last.vjson.version === wantProduct;
   if (ok) break;
   await new Promise((r) => setTimeout(r, 5000));
 }
@@ -62,6 +65,7 @@ if (!last.vjson.isJson) {
 } else {
   console.log(line('version.json', last.vjson.id, last.vjson.fp, 'content fingerprint'));
   if (last.vjson.fp !== last.page.fp) console.log(`  version.json     fingerprint ${last.vjson.fp} does not match the page's ${last.page.fp}`);
+  if (last.vjson.product !== 'eon' || last.vjson.version !== wantProduct) console.log(`  version.json     product/version read "${last.vjson.product}/${last.vjson.version}", expected "eon/${wantProduct}"`);
 }
 if (last.health.version && last.health.version !== JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).product) {
   console.log(`  build endpoint  product ${last.health.version} does not match VERSION.json product`);
