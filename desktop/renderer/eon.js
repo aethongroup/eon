@@ -39,6 +39,12 @@ var lang=(function(){
   return 'en';
 })();
 var RTLS=['ar','he','fa','ur','ps','sd','ug','yi','dv'];
+/* A value that is the English source again, only wrapped in bidi isolate marks, is not a translation.
+   The marks are stripped for the comparison, so an untranslated string falls back to the source instead
+   of passing as translated. The value itself keeps its marks: bidi() puts them there so mixed-direction
+   text renders in order, and stripping them from a real translation would break that order. */
+var ISOM=/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+function noIso(s){return String(s).replace(ISOM,'')}
 var RTLX=/^(ar|he|fa|ur|ps|sd|ug|yi|dv|ku|ckb)$/;
 /* Neutral for bidi means ASCII punctuation and the Unicode dashes: an en dash between two
    numbers is what makes "1-2" read as "2-1" in a right-to-left sentence. */
@@ -67,12 +73,6 @@ function bidi(s){if(!RTLX.test(lang))return s;var o=String(s).replace(NUMSEP,sp)
 /* A value with no translation is a whole English sentence, so it is isolated once, as one run.
    Isolating it token by token splits the sentence and an RTL paragraph then orders the pieces
    right to left: "Version 5.81.0 is available." painted as ".available is 5.81.0 Version". */
-/* A value that is the English source again, only wrapped in bidi isolate marks, is not a translation.
-   The marks are stripped for the comparison, so an untranslated string falls back to the source instead
-   of passing as translated. The value itself keeps its marks: bidi() puts them there so mixed-direction
-   text renders in order, and stripping them from a real translation would break that order. */
-var ISOM=/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-function noIso(s){return String(s).replace(ISOM,'')}
 function fb(s){return RTLX.test(lang)?'\u2066'+String(s)+'\u2069':String(s)}
 /* A value appended to a translated string is a seam: it skips the passes above, so a size or a
    range inside it reverses against the Arabic around it ("2.5 GB" paints as "GB 2.5"). isoV runs
