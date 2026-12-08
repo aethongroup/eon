@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+await p.goto('https://aethon-eon.pages.dev/',{waitUntil:'networkidle2'});
+await p.evaluate(()=>{localStorage.setItem('eon_lang','ar');localStorage.setItem('eon_open_v1','1');});
+await p.reload({waitUntil:'networkidle2'}); await new Promise(r=>setTimeout(r,1500));
+const deployed=await (await fetch('https://aethon-eon.pages.dev/eon.js?v=34')).text();
+const src=(deployed.match(/var RTLX=[^\n]*\n[\s\S]*?function bidi\(s\)\{[^\n]*\n[^\n]*\}/)||[])[0];
+await p.evaluate(src=>{
+  const f=new Function('lang',src+'; return bidi;')('ar');
+  const rows=[['الإصدار','v1.0.55'],['الحجم','2.5 GB'],['الفترة','10:00–11:30'],['الفترة','10:00 - 11:30'],['المدة','1–2 ثانية'],['المدة','1 - 2 ثانية'],['الاستخدام','50%'],['الاستخدام','50 %'],['النسبة','50‰'],['التفاصيل','10–1500 حرف']];
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;inset:0;z-index:99999;background:#06121f;color:#dff6ff;font:400 15px system-ui;padding:18px;direction:rtl';
+  box.innerHTML='<h2 style="font:600 17px system-ui;margin:0 0 12px">قياس ترتيب الأرقام (بعد الإصلاح)</h2>'+rows.map(([k,v])=>`<div style="display:flex;justify-content:space-between;border-bottom:1px solid #16324a;padding:7px 0"><span style="opacity:.65">${k}</span><span dir="auto">${f(v)}</span></div>`).join('');
+  document.body.appendChild(box);
+},src);
+await new Promise(r=>setTimeout(r,400));
+await p.screenshot({path:'/downloads/eon-rtl-numeric-after.png'});
+console.log('shot saved');
+await b.close();

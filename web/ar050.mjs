@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage']});
+const p=await b.newPage();
+await p.setViewport({width:576,height:900,deviceScaleFactor:2}); await p.setCacheEnabled(false);
+await p.goto('https://aethon-eon.pages.dev/',{waitUntil:'networkidle2'});
+await p.evaluate(()=>{localStorage.clear(); localStorage.setItem('eon_lang','ar')});
+await p.reload({waitUntil:'networkidle2'});
+await p.waitForSelector('#fo',{timeout:9000}); await new Promise(r=>setTimeout(r,2000));
+await p.screenshot({path:'/downloads/v050-fo-576-ar.png'});
+const fo=await p.evaluate(()=>{const i=document.querySelector('#fo .fow .dmk'); const r=i.getBoundingClientRect(); const s=document.querySelector('#fo .fow span').getBoundingClientRect();
+ return {sig:document.querySelector('#fo .fow').innerText.replace(/\n/g,' | '), dir:document.documentElement.dir, markX:Math.round(r.x), spanRight:Math.round(s.right), spanLeft:Math.round(s.left)}});
+await p.click('.fobt'); await new Promise(r=>setTimeout(r,800));
+await p.screenshot({path:'/downloads/v050-topbar-576-ar.png'});
+const bar=await p.evaluate(()=>document.querySelector('.brand').innerText.replace(/\n/g,' | '));
+console.log(JSON.stringify({fo,bar})); await b.close();

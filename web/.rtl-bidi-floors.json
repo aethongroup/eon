@@ -1,0 +1,5 @@
+{
+  "values_with_tokens": 14,
+  "locale_files": 8,
+  "note": "EON corpus measured 2026-12-06 against the 0.55 locale files: 14 of 51,410 values carry a numeric or protocol token (the checker keeps only values containing : - - or /), spread over 8 of the 97 locale files. Floors go up when the corpus grows; they are never lowered to make a run pass."
+}

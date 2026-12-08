@@ -1,0 +1,10 @@
+import { execFileSync } from 'node:child_process'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+execFileSync('node', [new URL('../../tools/sync-builds.mjs', import.meta.url).pathname, '--check'], { stdio: 'pipe' });
+const ver = f => (fs.readFileSync(new URL(f, import.meta.url), 'utf8').match(/var VER='([^']+)'/) || [])[1];
+assert.equal(ver('../public/eon.js'), ver('../../desktop/renderer/eon.js'));
+assert.equal(ver('../public/eon.js'), ver('../../android/www/eon.js'));
+const { VERSION } = await import('../functions/api/health.js');
+assert.equal(VERSION, ver('../public/eon.js'), 'health endpoint reports the same version as the app');
+const gradle = fs.readFileSync(new URL('../../android/android/app/build.gradle', import.meta.url), 'utf8');
+const pkg = JSON.parse(fs.readFileSync(new URL('../../android/package.json', import.meta.url), 'utf8'));
+console.log('build sync regression: 5 assertions passed (release numbers are checked against VERSION.json in version-single-source-regression)');

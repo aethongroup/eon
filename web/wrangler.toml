@@ -1,0 +1,11 @@
+name = "aethon-eon"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aethon-eon"
+database_id = "ee8386dd-a275-441b-8d0c-37c2e2ae44cd"
+
+[ai]
+binding = "AI"

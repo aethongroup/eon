@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { onRequestPost } from '../functions/api/federation/process.js';
+const sender='123e4567-e89b-42d3-a456-426614174100', recipient='123e4567-e89b-42d3-a456-426614174101';
+const event='123e4567-e89b-42d3-a456-426614174102', message='123e4567-e89b-42d3-a456-426614174103';
+const writes=[]; let accepted=true;
+const DB={prepare(sql){return {sql,args:[],bind(...args){this.args=args;return this;},async all(){return {results:[{event_id:event,sender_public_id:sender,event_type:'message.created',payload:JSON.stringify({message_id:message,recipient_public_id:recipient,body:'Hello from another node',node_origin:'https://remote.example'})}]};},async first(){if(sql.includes('entity_federation_profiles'))return {owner:'owner-hash',entity_id:'local-entity'};if(sql.includes('federation_remote_connections'))return accepted?{id:'connection'}:null;return null;},async run(){writes.push({sql,args:this.args});return {meta:{changes:1}};}};},async batch(stmts){writes.push(...stmts.map(x=>({sql:x.sql,args:x.args})));}};
+const env={DB,FEDERATION_PROCESS_SECRET:'secret',FEDERATION_TRUSTED_KEYS:JSON.stringify({[sender]:Buffer.alloc(32,4).toString('base64url')}),FEDERATION_ALLOWED_NODES:'["https://remote.example"]'};
+const request=new Request('https://local.example/api/federation/process',{method:'POST',headers:{authorization:'Bearer secret'}});
+let response=await onRequestPost({request,env});let body=await response.json();
+assert.equal(response.status,200);assert.equal(body.results[0].status,'PROCESSED');
+const insert=writes.find(x=>x.sql.includes('INSERT INTO federation_messages'));
+assert.ok(insert);assert.equal(insert.args[0],message);assert.equal(insert.args[1],'owner-hash');assert.equal(insert.args[3],sender);assert.equal(insert.args[4],'https://remote.example');assert.equal(insert.args[5],'Hello from another node');
+accepted=false;response=await onRequestPost({request,env});body=await response.json();assert.equal(body.results[0].status,'REJECTED');
+console.log('federation messaging regression: 7 assertions passed');

@@ -1,0 +1,24 @@
+{
+ "fil": {
+  "Read-only: squads cannot modify data or take external actions in v0.": "Read-only: ang mga squad ay hindi maaaring magbago ng data o magsagawa ng external actions sa v0.",
+  "Use your synced entities from your own apps. Read entity identity and chat with ACTIVE entities. Chat is stateless and read-only: it never changes memory or takes actions.": "Gamitin ang iyong mga naka-sync na entity mula sa sarili mong mga app. Basahin ang pagkakakilanlan ng entity at makipag-chat sa mga AKTIBONG entity. Ang chat ay stateless at read-only: hindi nito binabago ang memorya o nagsasagawa ng mga aksyon."
+ },
+ "ig": {
+  "Only Ed25519 identities are supported for cross-server signing. Remote nodes must be allowlisted and their signed event must include a valid HTTPS node_origin.": "Naanị njirimara Ed25519 ka akwadoro maka mbinye aka gafere the ọnọdụ a. A ga-anabata ndị ọrụ dịpụ adịpụ ma ihe omume ha bịanyere aka na ya ga-enwerịrị node_origin HTTPS ziri ezi."
+ },
+ "lb": {
+  "Read-only: squads cannot modify data or take external actions in v0.": "Read-only: Squads kënnen an v0 keng Daten änneren oder extern Aktiounen ausféieren.",
+  "Use your synced entities from your own apps. Read entity identity and chat with ACTIVE entities. Chat is stateless and read-only: it never changes memory or takes actions.": "Benotzt Är synchroniséiert Entitéiten aus Ären eegenen Apps. Liest Entitéitsidentitéit a chat mat AKTIVEN Entitéiten. Chat ass stateless a read-only: et ännert ni d'Erënnerung oder mécht Aktiounen."
+ },
+ "mt": {
+  "Full federation remains partial: signed cross-server connection requests are supported, while direct messaging, ownership transfer, reputation scoring, real tool use by entities (all external actions are locked), and multi-user organizations are not yet implemented. The charter separates proven tech from research goals; so does this page: nothing here claims consciousness or real autonomy.": "Il-federazzjoni sħiħa għadha parzjali: it-talbiet għal konnessjoni bejn servers iffirmati huma appoġġjati, filwaqt li l-messaġġi diretti, it-trasferiment tas-sjieda, l-iskor tar-reputazzjoni, l-użu reali tal-għodod mill-entitajiet (l-azzjonijiet esterni kollha huma msakkra), u l-organizzazzjonijiet b'diversi utenti għadhom mhux implimentati. Il-karta tissepara t-teknoloġija ppruvata mill-għanijiet ta' riċerka; u hekk tagħmel din the paġna wkoll: xejn hawnhekk ma jsostni kuxjenza jew awtonomija reali."
+ },
+ "xh": {
+  "Describe what you want and let the brain draft a genome, or fill it by hand.": "Chaza into oyifunayo kwaye uvumele ubuchopho buyile i-genome, okanye uyizalise ngesandla.",
+  "Needed only for the AI brain, sync and marketplace. Everything else works offline.": "Ifuneka kuphela kubuchopho be-AI, uvumelaniso kunye nendawo yentengiso. Yonke enye into isebenza ngaphandle kwe-intanethi.",
+  "Mailbox entity": "Into yebhokisi yeposi",
+  "Reporting entity": "Into enika ingxelo",
+  "Reported entity": "Into enikelwe ingxelo",
+  "Local entity": "Into yengingqi"
+ }
+}

@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required']});
+const ctx=await b.createBrowserContext(); const p=await ctx.newPage();
+await p.setViewport({width:576,height:900,deviceScaleFactor:2});
+await p.goto('https://aethon-eon.pages.dev/',{waitUntil:'networkidle2'});
+await p.evaluate(()=>{localStorage.setItem('eon_open_v1','1');localStorage.setItem('eon_open_film','a')});
+await p.reload({waitUntil:'domcontentloaded'});
+await new Promise(r=>setTimeout(r,1150));
+const st=await p.evaluate(()=>{const v=document.querySelector('video');const r=v&&v.closest('div[aria-hidden="true"]');return {film:v?v.currentSrc.split('/').pop():null,up:!!r,pe:r?getComputedStyle(r).pointerEvents:null}});
+await p.screenshot({path:'/downloads/eon-v047-splash-b-576.png'});
+console.log(JSON.stringify(st));
+await b.close();
