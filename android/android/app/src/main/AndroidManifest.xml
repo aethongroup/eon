@@ -1,18 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-feature android:name="android.hardware.camera" android:required="false"/>
-    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <uses-feature android:name="android.hardware.location" android:required="false"/>
-        <!-- Six permissions, and only what a WebView app with local notifications can actually use.
-         Camera, microphone, location, contacts, media libraries, external storage (including
-         MANAGE_EXTERNAL_STORAGE), overlay windows, usage stats and battery-optimisation exemption are
-         deliberately absent: EON has no feature behind them, and the last four get an app rejected. -->
+        <!-- Two permissions, and only what this app can actually do: the WebView needs the network, and the
+         app posts local notifications. Camera, microphone and location are gone because EON has no feature
+         behind them: a dialog the person cannot act on is noise, and asking for a capability the app cannot
+         use is the thing he complained about. Contacts, media libraries, external storage (including
+         MANAGE_EXTERNAL_STORAGE), overlay windows, usage stats and battery-optimisation exemption stay absent
+         for the same reason, and the last four get an app rejected. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
 <application

@@ -28,16 +28,13 @@ public class MainActivity extends BridgeActivity {
        here with the real system dialogs, one at a time, in this order, the first time the app opens. A screen
        that lists them is what the person asked us to stop showing, and a single bulk request on ColorOS gets
        denied by reflex, so each dialog is answered before the next one is raised. */
-    private static final String[] ASK_ORDER = {"notif", "camera", "mic", "geo"};
+    private static final String[] ASK_ORDER = {"notif"};
     private static final int ASK_CODE = 4242;
     private final java.util.ArrayDeque<String> askQueue = new java.util.ArrayDeque<String>();
     private String asking = null;
 
     private String[] runtimeFor(String id) {
         switch (id) {
-            case "camera": return new String[]{Manifest.permission.CAMERA};
-            case "mic": return new String[]{Manifest.permission.RECORD_AUDIO};
-            case "geo": return new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
             /* Declared in the manifest and never asked for at runtime until now: the notifications dialog was
                only reachable from the local-notifications plugin, on one screen, if the person found it. The
                string literal is used so the code compiles below API 33, where the constant does not exist. */
@@ -51,16 +48,10 @@ public class MainActivity extends BridgeActivity {
         for (String s : p) if (ContextCompat.checkSelfPermission(this, s) != PackageManager.PERMISSION_GRANTED) return false;
         return true;
     }
-    private boolean anyGranted(String[] p) {
-        if (p == null) return true;
-        for (String s : p) if (ContextCompat.checkSelfPermission(this, s) == PackageManager.PERMISSION_GRANTED) return true;
-        return false;
-    }
-    /* Location is satisfied by either precision, so "granted" there means one of the two, not both. */
     private boolean done(String id) {
         String[] p = runtimeFor(id);
         if (p == null) return true;
-        return id.equals("geo") ? anyGranted(p) : granted(p);
+        return granted(p);
     }
     private boolean asked(String id) {
         return getSharedPreferences("eonperm", MODE_PRIVATE).getBoolean(id, false);
@@ -250,7 +241,7 @@ public class MainActivity extends BridgeActivity {
             public String status() {
                 JSONObject o = new JSONObject();
                 try {
-                    for (String id : new String[]{"camera", "mic", "geo", "notif"}) {
+                    for (String id : new String[]{"notif"}) {
                         o.put(id, done(id) ? "granted" : (blocked(id) ? "denied" : "default"));
                     }
                     o.put("allfiles", Build.VERSION.SDK_INT >= 30 ? (Environment.isExternalStorageManager() ? "granted" : "default") : "default");

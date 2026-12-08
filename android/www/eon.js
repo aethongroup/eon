@@ -981,7 +981,13 @@ function pxOpen(id){
 }
 function pxRows(){
   var app=!!(window.eonAndroid||isDesk());
-  return XD.filter(function(d){return d[3]==='web'||(d[3]==='and'&&!!window.eonAndroid)}).map(function(d){
+  var rows=XD.filter(function(d){return d[3]==='web'||(d[3]==='and'&&!!window.eonAndroid)});
+  /* In the app the shell is the authority on what the app can do: a row for a capability it does not declare
+     would be a button that cannot raise a dialog, which is the noise he asked us to stop. Camera, microphone
+     and location are gone from the Android manifest, so they have no row there; the browser and the desktop
+     still show them, because there they are real. */
+  if(window.eonAndroid)rows=rows.filter(function(d){return Object.prototype.hasOwnProperty.call(PX,d[0])});
+  return rows.map(function(d){
     var st=PX[d[0]]||'default';
     var chip='<span class="pill" style="color:var(--'+(st==='granted'?'ok':'mu')+')">'+(st==='granted'?L('ON','مفعّل'):st==='denied'?L('OFF (blocked)','مقفل (محظور)'):L('OFF','مقفل'))+'</span>';
     var b=st==='granted'?'<button class="btn g" data-px="open:'+d[0]+'">'+L('Settings','الإعدادات')+'</button>':
