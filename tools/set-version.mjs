@@ -16,7 +16,7 @@ if (!(code > floor)) { console.error(`versionCode ${code} is not greater than th
 const edits = [
   ['web/functions/api/version.js', [[/export const PRODUCT = '[^']+';/, `export const PRODUCT = '${product}';`], [/export const VERSION = '[^']+';/, `export const VERSION = '${build}';`]]],
   ['web/functions/api/health.js', [[/export const PRODUCT = '[^']+';/, `export const PRODUCT = '${product}';`], [/export const VERSION = '[^']+';/, `export const VERSION = '${build}';`], [/version: '[0-9.]+'/, `version: '${product}'`]]],
-  ['web/public/eon.js', [[/var VER='[^']+';/, `var VER='${build}';`], [/var PRODUCT='[^']*';/, `var PRODUCT='${product}';`]]],
+  ['web/public/eon.js', [[/var VER='[^']+';/, `var VER='${build}';`], [/var RELEASE='[^']*';/, `var RELEASE='${product}';`]]],
   ['desktop/package.json', [[/"version": "[^"]+"/, `"version": "${product}"`]]],
   ['android/package.json', [[/"version": "[^"]+"/, `"version": "${product}"`]]],
   ['android/android/app/build.gradle', [[/versionName "[^"]+"/, `versionName "${product}"`], [/versionCode \d+/, `versionCode ${code}`]]]

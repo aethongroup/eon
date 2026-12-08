@@ -10,16 +10,10 @@ import path from 'node:path';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(dir, '..', 'public');
-const auth = readFileSync(path.join(pub, 'aethon-auth.js'), 'utf8');
 const { cspFor } = await import('../functions/_csp.js');
 const csp = await cspFor(readFileSync(path.join(pub, 'index.html'), 'utf8'));
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 
-ok(/var BASE = 'https:\/\/datumhq\.pages\.dev', API = 'https:\/\/datumhq\.pages\.dev'/.test(auth), 'auth page and API are the same backend origin');
-ok(!/BASE = 'https:\/\/aethongroup/.test(auth), 'the sign-in page is not loaded from the redirecting host');
-ok(/var url = API \+ path/.test(auth), 'every API call goes to the backend host');
-ok(!/var url = BASE \+ path/.test(auth), 'no API call is built on the redirecting host');
-ok((auth.match(/BASE \+ '\/\?return='/g) || []).length === 2, 'both sign-in redirects still use the page host');
 ok(/connect-src 'self' https:\/\/aethongroup\.pages\.dev https:\/\/datumhq\.pages\.dev;/.test(csp), 'CSP connect-src allows the backend host');
 ok(!/connect-src 'self' https:\/\/aethongroup\.pages\.dev;/.test(csp), 'CSP connect-src is not limited to the redirecting host');
 

@@ -46,7 +46,5 @@ out.eonjs_datum=(js.match(/DATUM/g)||[]).length;
 const idx=await (await fetch(BASE+'/')).text();
 out.index_meta=(idx.match(/<meta name="description"[^>]*>/)||[''])[0];
 const man=await (await fetch(BASE+'/manifest.webmanifest')).text(); out.manifest_desc=JSON.parse(man).description;
-const auth=await (await fetch(BASE+'/aethon-auth.js')).text();
-out.auth_aethon=(auth.match(/AETHON/g)||[]).length;
 console.log(JSON.stringify(out,null,1));
 await b.close();

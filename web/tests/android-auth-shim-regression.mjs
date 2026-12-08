@@ -13,7 +13,6 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(dir, '..', '..');
 const shimSrc = readFileSync(path.join(root, 'android', 'www', 'native-shim.js'), 'utf8');
 const shipped = readFileSync(path.join(root, 'android', 'android', 'app', 'src', 'main', 'assets', 'public', 'native-shim.js'), 'utf8');
-const auth = readFileSync(path.join(root, 'web', 'public', 'aethon-auth.js'), 'utf8');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 
 ok(shimSrc === shipped, 'the Android assets carry the same shim as android/www');
@@ -72,8 +71,5 @@ ok(off.status === 0, 'missing plugin returns offline, not an exception');
   ok(finished.length === 1 && finished[0] === 'b'.repeat(64), 'boot finishes a ?code= on the app origin');
 }
 
-// 5. the auth script actually prefers the bridge over plain fetch
-ok(/if \(desk && desk\.fetch\) return desk\.fetch\(url, method, auth \|\| '', b\);/.test(auth), 'auth script prefers the native bridge');
-ok(auth.indexOf('API = \'https://datumhq.pages.dev\'') > 0, 'auth script calls the backend host');
 
 console.log(`${n} assertions passed`);

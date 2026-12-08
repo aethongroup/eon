@@ -12,7 +12,6 @@ const pub = path.join(dir, '..', 'public');
 const read = f => readFileSync(path.join(pub, f), 'utf8');
 const js = read('eon.js');
 const html = read('index.html');
-const auth = read('aethon-auth.js');
 const open = read('eon-open.js');
 const crypto = read('federation-crypto.js');
 const manifest = read('manifest.webmanifest');
@@ -25,10 +24,8 @@ const missing = refs.filter(u => !existsSync(path.join(pub, u.split('?')[0])));
 ok(missing.length === 0, 'every local asset exists: missing ' + missing.join(', '));
 
 // 2. sign-in plumbing: the global is defined once and referenced by the app
-ok(/window\.AethonAuth\s*=/.test(auth), 'sign-in panel still defines window.AethonAuth');
 ok((js.match(/AethonAuth/g) || []).length >= 5, 'app still calls AethonAuth');
-ok(!/window\.DATUMAuth/.test(js + auth), 'no renamed copy of the sign-in global');
-ok(auth.includes('https://datumhq.pages.dev'), 'sign-in host is the account backend');
+ok(!/window\.DATUMAuth/.test(js), 'no renamed copy of the sign-in global');
 
 // 3. launch plumbing: the opening screen keeps its style key, and nothing was renamed under it
 ok(/window\.EONOpen\s*=/.test(open), 'the opening screen defines window.EONOpen');
@@ -63,11 +60,11 @@ for (const a of parentAssets) ok(existsSync(path.join(pub, a)), 'parent mark ass
 ok((js.match(/class="dmk"/g) || []).length >= 2, 'the parent mark sits with the DATUM credit on both surfaces');
 ok(/background:url\(datum-mark-mono-light\.svg\)/.test(css), 'the parent mark is a bundled asset, not a remote fetch');
 // Two hosts carry the datum spelling by design: the legal site (datum-legal.pages.dev, linked from
-// the footer) and the account backend (datumhq.pages.dev, called by aethon-auth.js because the old
-// host 301s /api/auth/*). Exactly those two are allowed; a sweep that rewrites any other datum
+// the footer) and the account backend (datumhq.pages.dev, because the old host 301s /api/auth/*).
+// Exactly those two are allowed; a sweep that rewrites any other datum
 // host still fails here.
 const LEGAL_HOST = 'datum-legal.pages.dev', AUTH_HOST = 'datumhq.pages.dev';
-const plumbing = (js + auth + html + manifest).split(LEGAL_HOST).join('').split(AUTH_HOST).join('');
+const plumbing = (js + html + manifest).split(LEGAL_HOST).join('').split(AUTH_HOST).join('');
 // The guard is about hosts, not about the letters d-a-t-u-m: the account backend's own script is
 // served at /datum-account.js, and a substring test would fail on that path while proving nothing.
 const plumbingHosts = [...plumbing.matchAll(/https?:\/\/([^\/\s'"]+)/gi)].map(m => m[1]);
@@ -82,13 +79,11 @@ ok(html.includes(AUTH_HOST + '/datum-account.js'), 'the account script is loaded
 const legalUrls = (js.match(/https:\/\/datum-legal\.pages\.dev[^"'\s]*/g) || []);
 ok(legalUrls.length === 0, 'EON does not hard-code the legal host: ' + legalUrls.join(', '));
 ok(/data-datum-legal="eon"/.test(js), 'the footer hands the legal row to the shared script with the product slug');
-ok((auth.split(AUTH_HOST).length - 1) >= 1 && !js.includes(AUTH_HOST), 'the account backend host appears only in the auth script');
 
 // 7. no user-visible AETHON survives: only the plumbing tokens above may contain it
 let stripped = js;
 for (const t of ['AETHON-FED/0.3', 'AETHON-EON-E2E/0.1', 'AETHONE2E', 'AETHON_EON']) stripped = stripped.split(t).join('');
 ok(!/AETHON/.test(stripped), 'no visible AETHON left in the app strings');
-ok(!/AETHON/.test(auth), 'no visible AETHON left in the sign-in copy');
 
 // 8. and the visible copy really does name DATUM
 ok((js.match(/by DATUM/g) || []).length >= 2, 'brand lockup reads by DATUM');

@@ -11,7 +11,6 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(dir, '..', 'public');
 const css = readFileSync(path.join(pub, 'eon.css'), 'utf8');
 const html = readFileSync(path.join(pub, 'index.html'), 'utf8');
-const auth = readFileSync(path.join(pub, 'aethon-auth.js'), 'utf8');
 const manifest = readFileSync(path.join(dir, '..', '..', 'android', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const rule = sel => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
@@ -45,8 +44,6 @@ ok(/padding:var\(--sat\) var\(--sar\) var\(--sab\) var\(--sal\)/.test(css), 'she
 ok(/calc\(26px \+ var\(--sat\)\)/.test(rule('.fo')), 'the opening film insets on all four sides');
 
 // the sign-in button and its modal come from a separate script
-ok(/bottom:calc\(3px \+ env\(safe-area-inset-bottom,0px\)\)/.test(auth), 'the sign-in button clears the gesture area');
-ok(/padding:calc\(16px \+ env\(safe-area-inset-top,0px\)\)/.test(auth), 'the sign-in modal insets on all four sides');
 
 // Android: the keyboard must resize the webview instead of panning over the inputs
 ok(/android:windowSoftInputMode="adjustResize"/.test(manifest), 'the keyboard resizes the app instead of covering inputs');

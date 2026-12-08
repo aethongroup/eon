@@ -37,7 +37,7 @@ const res = await fetch(live + '/eon.js?parity=' + Date.now(), { headers: { 'cac
 if (!res.ok) { console.error('live eon.js answered ' + res.status); process.exit(2); }
 const web = await res.text();
 
-const stamp = (s) => ({ build: (s.match(/var VER='([^']+)'/) || [])[1] || '?', product: (s.match(/var PRODUCT='([^']+)'/) || [])[1] || '?' });
+const stamp = (s) => ({ build: (s.match(/var VER='([^']+)'/) || [])[1] || '?', product: (s.match(/var RELEASE='([^']+)'/) || [])[1] || '?' });
 /* A marker is a named function: declared, or assigned to a name. Minified locals are short and get
    renamed between builds, so counting variables produced 60 lines of noise and buried the real ones;
    a named function survives minification and is exactly what a screen or a behaviour is built from. */

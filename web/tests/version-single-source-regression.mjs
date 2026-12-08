@@ -14,7 +14,7 @@ has('web/functions/api/version.js', `export const PRODUCT = '${product}';`, 'upd
 has('web/functions/api/version.js', `export const VERSION = '${build}';`, 'update endpoint build');
 has('web/functions/api/health.js', `version: '${product}'`, 'health endpoint');
 has('web/public/eon.js', `var VER='${build}';`, 'app build counter');
-has('web/public/eon.js', `var PRODUCT='${product}';`, 'app release number');
+has('web/public/eon.js', `var RELEASE='${product}';`, 'app release number');
 has('desktop/package.json', `"version": "${product}"`, 'desktop package');
 has('android/package.json', `"version": "${product}"`, 'android package');
 has('android/android/app/build.gradle', `versionName "${product}"`, 'android versionName');

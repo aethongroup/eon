@@ -16,7 +16,6 @@ const { AUTH_SCHEMES, codeFromAuthUrl } = require(path.join(root, 'desktop', 'au
 const main = readFileSync(path.join(root, 'desktop', 'main.js'), 'utf8');
 const preload = readFileSync(path.join(root, 'desktop', 'preload.js'), 'utf8');
 const pkg = JSON.parse(readFileSync(path.join(root, 'desktop', 'package.json'), 'utf8'));
-const auth = readFileSync(path.join(root, 'web', 'public', 'aethon-auth.js'), 'utf8');
 const shim = readFileSync(path.join(root, 'android', 'www', 'native-shim.js'), 'utf8');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 
@@ -38,7 +37,6 @@ ok(/app\.on\('open-url'/.test(main), 'the shell handles open-url (macOS)');
 ok(/app\.on\('second-instance', \(ev, argv\) => \{ deliverAuthCode\(urlIn\(argv\)\)/.test(main), 'the shell reads the url from a second launch');
 ok(/webContents\.send\('auth:code', code\)/.test(main), 'the code reaches the renderer');
 ok(/onCode: cb =>/.test(preload), 'the renderer can subscribe to the code');
-ok(/desk\.onCode\(function \(c\) \{ A\.finish\(c\); \}\)/.test(auth), 'the auth script finishes the exchange with the delivered code');
 
 const schemes = (pkg.build && pkg.build.protocols) || [];
 ok(schemes.some(p => (p.schemes || []).includes('aethoneon')), 'the installer registers aethoneon://');
