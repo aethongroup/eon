@@ -615,8 +615,7 @@ function bindEntity(id){
      settled, not only synchronously, because a render that lands a frame later leaves scrollTop at 0 and the last
      bubble half under the composer. Measured at 360 before this: chat 230px tall, 292px of content, scrollTop 0. */
   var ch=$('#chat');
-  if(ch){var toEnd=function(){if(ch.scrollHeight>ch.clientHeight)ch.scrollTop=ch.scrollHeight-ch.clientHeight};
-    toEnd();try{requestAnimationFrame(toEnd)}catch(x){}setTimeout(toEnd,60);setTimeout(toEnd,240)}
+  if(ch)pinChat(ch);
   if($('#cs')){var go=async function(){var v=$('#cm').value.trim();if(!v||busy)return;
     if(!budget(e)){audit(e.id,'limit','daily brain limit reached');save();toast(L('Daily limit reached for this entity','انتهى حد هذا الكيان لهذا اليوم. ارفع الحد من الحوكمة، أو انتظر حتى الغد.'));return}
     busy=true;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();
@@ -1216,6 +1215,20 @@ function fitBottom(){
    footer or the composer - measured from the real heights, not a guessed number. The space it gets is the
    same --stack the offsets use, so the list and the band it sits on can never disagree about where the
    bottom of the screen is. */
+/* The transcript is pinned to its newest line, and it stays pinned when a layout pass lands after the timers have
+   run. Without the observer a fitChat or a keyboard change arriving 300ms late left the list exactly one line
+   short of its end: measured at 390, scrollHeight - clientHeight - scrollTop = 44 with the last bubble cut at the
+   list's own bottom edge, which reads as a broken message rather than as a scroll position. A person who has
+   scrolled up keeps their place; only a list already at its end is re-pinned. */
+var _chatEl=null,_chatRO=null;
+function pinChat(ch){
+  _chatEl=ch;ch.__want=true;
+  var toEnd=function(){if(_chatEl!==ch)return;if(ch.scrollHeight>ch.clientHeight)ch.scrollTop=ch.scrollHeight-ch.clientHeight};
+  toEnd();try{requestAnimationFrame(toEnd)}catch(x){}setTimeout(toEnd,60);setTimeout(toEnd,240);
+  ch.addEventListener('scroll',function(){ch.__want=(ch.scrollHeight-ch.clientHeight-ch.scrollTop)<=24},{passive:true});
+  try{ if(!_chatRO)_chatRO=new ResizeObserver(function(){var c=_chatEl;if(c&&c.__want&&c.scrollHeight>c.clientHeight)c.scrollTop=c.scrollHeight-c.clientHeight});
+       _chatRO.disconnect();_chatRO.observe(ch);}catch(x){}
+}
 function fitChat(m){
   var chat=document.getElementById('chat'),pg=document.querySelector('.pg');
   if(!chat){ if(pg)pg.style.paddingBottom=''; return; }
