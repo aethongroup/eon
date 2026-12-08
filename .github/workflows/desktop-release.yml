@@ -1,0 +1,224 @@
+name: EON desktop release (Windows and macOS)
+
+# Builds EON's desktop app from this repository, for the two platforms a Linux box cannot cut,
+# and adds the artifacts to the release the download feed already serves. The source is this
+# repository's desktop/ directory - no copy, no archive on a file host. The release and its tags
+# live in aethongroup/aethon-desktop because that is the repository the feed resolves, so the
+# upload step uses a token kept as a secret of this repository.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: both, win or mac
+        required: true
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eon-desktop-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: ${{ inputs.platform == 'both' || inputs.platform == 'win' }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx electron-builder --win 2>&1 | tail -20
+          ls -l dist
+      - name: Prove the packaged app asks the live feed
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          EXPECTED="$VERSION" node -e '
+            const fs = require("fs"), path = require("path");
+            const asar = require("@electron/asar");
+            const cands = [];
+            for (const d of fs.readdirSync("dist")) {
+              const p1 = path.join("dist", d, "resources", "app.asar");
+              if (fs.existsSync(p1)) cands.push(p1);
+              const mac = path.join("dist", d, "EON.app", "Contents", "Resources", "app.asar");
+              if (fs.existsSync(mac)) cands.push(mac);
+            }
+            if (!cands.length) { console.log("no packaged app.asar under dist"); process.exit(3); }
+            for (const file of cands) {
+              const src = asar.extractFile(file, "main.js").toString("utf8");
+              console.log("packaged asar:", file, "main.js bytes:", src.length);
+              const live = src.includes("aethon-dl.aethongroup.workers.dev/version/eon/");
+              const dead = src.includes("datum-dl.aethongroup.workers.dev");
+              console.log("packaged main.js asks aethon-dl:", live, " asks the dead host:", dead);
+              if (!live || dead) process.exit(4);
+              const pkg = JSON.parse(asar.extractFile(file, "package.json").toString("utf8"));
+              console.log("packaged version:", pkg.version);
+              if (pkg.version !== process.env.EXPECTED) process.exit(5);
+            }
+            console.log("packaged archives checked:", cands.length);
+          '
+          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://aethon-dl.aethongroup.workers.dev/version/eon/windows")
+          echo "feed HTTP $code"; cat /tmp/feed.json; echo
+          test "$code" = "200"
+      - name: Sidecar
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          cd dist
+          for f in *; do
+            case "$f" in
+              *.exe|*.dmg) echo "$(sha256sum "$f" | cut -d' ' -f1)  $f" ;;
+            esac
+          done > "../EON-${VERSION}-windows.sha256"
+          cat "../EON-${VERSION}-windows.sha256"
+      - name: Add the artifacts to the release the feed serves
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="eon-desktop-v${VERSION}"
+          shopt -s nullglob
+          files=(desktop/dist/*.exe desktop/dist/*.dmg "desktop/EON-${VERSION}-windows.sha256")
+          printf 'uploading to %s: %s\n' "$TAG" "${files[@]}"
+          gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
+          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+      - name: The route now offers this version for this platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          for i in 1 2 3 4 5 6; do
+            feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/windows?refresh=1")
+            echo "$feed" | grep -q "\"version\": \"$VERSION\"" && { echo "$feed"; echo "route offers $VERSION for windows"; exit 0; }
+            echo "attempt $i: not yet"; sleep 10
+          done
+          echo "$feed"; echo "route still does not offer $VERSION for windows"; exit 1
+
+  macos:
+    if: ${{ inputs.platform == 'both' || inputs.platform == 'mac' }}
+    # Not macos-latest: that label is arm64, and GitHub's hosted arm64 pool refused to give us a
+    # runner (three queued jobs came back "The job was not acquired by Runner of type hosted even
+    # after multiple attempts", reported as cancelled with zero steps). This Intel label is what
+    # the rest of the organisation's workflows use, and it cross-builds both arches.
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Clear any EON volume an earlier attempt left mounted
+        shell: bash
+        run: |
+          set -uo pipefail
+          hdiutil info | awk '/^\/dev\/disk/ {dev=$1} /EON 1\./ {print dev}' | sort -u | while read -r d; do
+            [ -n "$d" ] && { echo "detaching $d"; hdiutil detach -force "$d" || true; }
+          done
+      - name: Build
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          VERSION=$(node -p "require('./package.json').version")
+          # One arch per call. With an arch list on the mac target, one call builds both dmgs in
+          # parallel, both mount "EON <version>", and the build dies on hdiutil detach.
+          hdiutil detach -force "/Volumes/EON ${VERSION}" >/dev/null 2>&1 || true
+          npx electron-builder --mac --x64 2>&1 | tail -20
+          hdiutil detach -force "/Volumes/EON ${VERSION}" >/dev/null 2>&1 || true
+          npx electron-builder --mac --arm64 2>&1 | tail -20
+          hdiutil detach -force "/Volumes/EON ${VERSION}" >/dev/null 2>&1 || true
+          ls -l dist
+      - name: Prove the packaged app asks the live feed
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          EXPECTED="$VERSION" node -e '
+            const fs = require("fs"), path = require("path");
+            const asar = require("@electron/asar");
+            const cands = [];
+            for (const d of fs.readdirSync("dist")) {
+              const mac = path.join("dist", d, "EON.app", "Contents", "Resources", "app.asar");
+              if (fs.existsSync(mac)) cands.push(mac);
+            }
+            if (!cands.length) { console.log("no packaged app.asar under dist"); process.exit(3); }
+            for (const file of cands) {
+              const src = asar.extractFile(file, "main.js").toString("utf8");
+              console.log("packaged asar:", file, "main.js bytes:", src.length);
+              const live = src.includes("aethon-dl.aethongroup.workers.dev/version/eon/");
+              const dead = src.includes("datum-dl.aethongroup.workers.dev");
+              console.log("packaged main.js asks aethon-dl:", live, " asks the dead host:", dead);
+              if (!live || dead) process.exit(4);
+              const pkg = JSON.parse(asar.extractFile(file, "package.json").toString("utf8"));
+              console.log("packaged version:", pkg.version);
+              if (pkg.version !== process.env.EXPECTED) process.exit(5);
+            }
+            console.log("packaged archives checked:", cands.length);
+          '
+          ls -l dist/*.dmg
+          test -f "dist/EON-${VERSION}-arm64.dmg"
+          test -f "dist/EON-${VERSION}-x64.dmg"
+          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://aethon-dl.aethongroup.workers.dev/version/eon/mac")
+          echo "feed HTTP $code"; cat /tmp/feed.json; echo
+          test "$code" = "200"
+      - name: Sidecar
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          cd dist
+          for f in *; do
+            case "$f" in
+              *.exe|*.dmg) echo "$(sha256sum "$f" | cut -d' ' -f1)  $f" ;;
+            esac
+          done > "../EON-${VERSION}-mac.sha256"
+          cat "../EON-${VERSION}-mac.sha256"
+      - name: Add the artifacts to the release the feed serves
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="eon-desktop-v${VERSION}"
+          shopt -s nullglob
+          files=(desktop/dist/*.dmg "desktop/EON-${VERSION}-mac.sha256")
+          printf 'uploading to %s: %s\n' "$TAG" "${files[@]}"
+          gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
+          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+      - name: The routes now offer this version for both mac platforms
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          for i in 1 2 3 4 5 6; do
+            ok=1
+            for os in mac mac-intel; do
+              feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/$os?refresh=1")
+              echo "--- $os"
+              echo "$feed"
+              echo "$feed" | grep -q "\"version\": \"$VERSION\"" || ok=0
+            done
+            [ "$ok" = "1" ] && { echo "both mac routes offer $VERSION"; exit 0; }
+            echo "attempt $i: not yet"; sleep 10
+          done
+          echo "a mac route still does not offer $VERSION"; exit 1
