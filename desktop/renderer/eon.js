@@ -603,7 +603,12 @@ function vEntity(id){
 function bindEntity(id){
   var e=DB.entities[id];if(!e)return;
   document.querySelectorAll('[data-tab]').forEach(function(t){t.onclick=function(){tab=t.dataset.tab;render()}});
-  var ch=$('#chat');if(ch)ch.scrollTop=ch.scrollHeight;
+  /* The newest message is the one a person waited for, so the transcript opens at its end - after the DOM has
+     settled, not only synchronously, because a render that lands a frame later leaves scrollTop at 0 and the last
+     bubble half under the composer. Measured at 360 before this: chat 230px tall, 292px of content, scrollTop 0. */
+  var ch=$('#chat');
+  if(ch){var toEnd=function(){if(ch.scrollHeight>ch.clientHeight)ch.scrollTop=ch.scrollHeight-ch.clientHeight};
+    toEnd();try{requestAnimationFrame(toEnd)}catch(x){}setTimeout(toEnd,60);setTimeout(toEnd,240)}
   if($('#cs')){var go=async function(){var v=$('#cm').value.trim();if(!v||busy)return;
     if(!budget(e)){audit(e.id,'limit','daily brain limit reached');save();toast(L('Daily limit reached for this entity','انتهى حد هذا الكيان لهذا اليوم. ارفع الحد من الحوكمة، أو انتظر حتى الغد.'));return}
     busy=true;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();

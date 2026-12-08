@@ -411,6 +411,9 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
    a large inset shortens the conversation instead of collapsing it. Where the visible area cannot hold the
    stack plus the floor, the floor wins and the page scrolls - the floor is the promise, the cap is the fit. */
 .pg:has(.composer) .chat{max-height:clamp(calc((100dvh - var(--kb))/3),46dvh,calc(100dvh - var(--stack) - 10px - var(--kb)))}
+/* Belt for the same bug: an anchored or keyboard scroll keeps the last bubble clear of the composer's measured
+   height, never a magic number. */
+.pg:has(.composer) .chat{scroll-padding-bottom:calc(var(--ch) + var(--fh) + 8px)}
 /* Nothing sits below the message box: the calls line reads above the input, so the composer is the
    last thing on the screen before the tab bar. */
 .composer .cnt{margin:0 0 6px}
