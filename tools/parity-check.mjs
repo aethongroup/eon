@@ -55,10 +55,11 @@ export function comparePayload(payload, liveVersion, liveEonJs, where = 'the shi
   const problems = [];
   const notes = [];
   const lines = [];
+  let packsCompared = false;
   const eonPath = join(payload, 'eon.js');
   if (!existsSync(eonPath)) {
     problems.push(`${where} carries no eon.js, so nothing about its payload can be compared`);
-    return { problems, notes, lines };
+    return { problems, notes, lines, packsCompared };
   }
   const app = readFileSync(eonPath, 'utf8');
   const web = typeof liveEonJs === 'string' ? liveEonJs : '';
@@ -106,14 +107,19 @@ export function comparePayload(payload, liveVersion, liveEonJs, where = 'the shi
     const declared = str(pv.packs);
     const livePacks = lv ? str(lv.packs) : null;
     lines.push(`packs               : ${appPacks} in the app${declared ? ` (version.json says ${declared})` : ', version.json declares none'}${livePacks ? `, ${livePacks} live` : ', the site publishes none'}`);
-    if (!declared) {
-      problems.push(`${where} predates the pack hash: its version.json names no pack hash, so its packs cannot be compared with the site's, and an app that cannot be checked is not in parity`);
+    if (!declared && !livePacks) {
+      /* both sides predate the field: nothing is being hidden, and the note says the packs went uncompared */
+      notes.push('neither the app nor the site carries a pack hash yet, so the packs were not compared - the fingerprint and the markers still were');
+    } else if (!declared) {
+      problems.push(`${where} predates the pack hash: its version.json names none, and the site publishes ${livePacks}, so the app is behind a site it cannot be checked against`);
     } else if (declared !== appPacks) {
       problems.push(`${where}'s version.json says its packs hash to ${declared}, and its own pack bytes hash to ${appPacks}: the app does not describe itself`);
     } else if (!livePacks) {
       notes.push('the live site publishes no pack hash yet, so the app packs were only checked against the app');
     } else if (appPacks !== livePacks) {
       problems.push(`the app packs are not the site packs: the app bytes hash to ${appPacks}, the site publishes ${livePacks}`);
+    } else {
+      packsCompared = true;
     }
   }
 
@@ -126,7 +132,7 @@ export function comparePayload(payload, liveVersion, liveEonJs, where = 'the shi
     else if (appFp !== liveFp) problems.push(`the app was built from a different payload than the site is serving: the app carries ${appFp}, the site publishes ${liveFp}`);
     else lines.push(`fingerprint         : ${appFp}, the same payload the site publishes`);
   }
-  return { problems, notes, lines };
+  return { problems, notes, lines, packsCompared };
 }
 
 async function fetchLive(live) {
@@ -162,7 +168,7 @@ async function main() {
   execFileSync('unzip', ['-o', '-q', apk, 'assets/public/*', '-d', dir]);
   const payload = join(dir, 'assets/public');
   const { eonJs, version } = await fetchLive(live);
-  const { problems, notes, lines } = comparePayload(payload, version, eonJs);
+  const { problems, notes, lines, packsCompared } = comparePayload(payload, version, eonJs);
   for (const l of lines) console.log(l);
   for (const n of notes) console.log('note: ' + n);
   if (problems.length) {
@@ -171,7 +177,8 @@ async function main() {
     console.log('\nDRIFT: the installable app does not carry what the site carries. Rebuild the APK from the current payload.');
     process.exit(1);
   }
-  console.log('\nIN PARITY: the shipped app carries the live build, its packs and the payload it was built from.');
+  /* the sentence says what was actually compared, not what the check can compare in principle */
+  console.log('\nIN PARITY: the shipped app carries the live build' + (packsCompared ? ' and the live packs' : '') + ', built from the payload the site publishes.');
 }
 
 /* The check has to break at the level it sets, so each control plants the fault the check claims to catch. */
@@ -202,7 +209,9 @@ function selfTest() {
   { const f = mk(); const r = comparePayload(f.dir, live(f.packs, 'bbbb2222'), eon);
     ok(r.problems.some((p) => p.includes('built from a different payload')), 'a different payload fingerprint fails, naming the payload'); }
   { const f = mk({ declaredPacks: null }); const r = comparePayload(f.dir, live(f.packs), eon);
-    ok(r.problems.some((p) => p.includes('predates the pack hash')), 'a payload with no pack hash fails in its own words rather than passing'); }
+    ok(r.problems.some((p) => p.includes('predates the pack hash')), 'a payload with no pack hash fails in its own words when the site publishes one'); }
+  { const f = mk({ declaredPacks: null }); const r = comparePayload(f.dir, { product: 'eon', version: '1.12.10', build: '0.84', fingerprint: 'aaaa1111' }, eon);
+    ok(r.problems.length === 0 && r.notes.some((n) => n.includes('neither the app nor the site')), 'an app and a site that both predate the pack hash are named as uncompared, not failed and not silently passed'); }
   { const f = mk(); rmSync(join(f.dir, 'version.json')); const r = comparePayload(f.dir, live(f.packs), eon);
     ok(r.problems.some((p) => p.includes('carries no version.json')), 'a payload with no version.json fails in its own words'); }
   { const f = mk(); const r = comparePayload(f.dir, { product: 'eon', version: '1.12.10', build: '0.84', fingerprint: 'aaaa1111' }, eon);
