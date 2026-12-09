@@ -1,0 +1,27 @@
+name: Tree check
+# The same script aethon-desktop's own CI runs, pointed at this repo: refuse unresolved conflict markers
+# in any tracked source and compile every tracked Python file. EON's site gate is the shared one from
+# aethon-desktop, so the script is checked out from there rather than copied here - a copy would be the
+# second tree problem in miniature, which is why the gate itself is shared too.
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tree-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: self
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          path: shared
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: No conflict markers, and every tracked Python file parses
+        run: sh shared/tools/ci/tree-check.sh "$GITHUB_WORKSPACE/self"
