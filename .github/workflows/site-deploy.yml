@@ -1,0 +1,59 @@
+name: site deploy
+# The site had no deploy workflow, so every deployment was `wrangler pages deploy` run by hand from a
+# working copy - six in one day on 9 Dec, in pairs a few minutes apart, from commits nobody could point
+# at a workflow for. Nothing owned the tree, and a stale OAuth handler (/datum-oauth.v1.js) stayed
+# served on an origin whose page had stopped asking for it. This is the deploy path now.
+#
+# What it proves, in tools/site-gate.py: /api/health answers as data (a static-only deploy silently
+# drops web/functions and every /api route starts returning the app page - that happened on 9 Dec),
+# /auth/ loads the canonical handler, /datum-oauth.v1.js does not serve the old handler, and the served
+# document is web/public/index.html by sha256.
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'optional: what this deploy is for, recorded in the run log'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false
+env:
+  CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+  SITE: https://aethon-eon.pages.dev
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: What this run is for
+        shell: bash
+        run: |
+          echo "note: ${{ inputs.note }}"
+          echo "tree: $(find web/public -type f | wc -l) files under web/public, $(find web/functions -type f | wc -l) under web/functions"
+      - name: The tree does not carry the stale handler
+        shell: bash
+        run: |
+          if [ -e web/public/datum-oauth.v1.js ]; then
+            echo "FAIL: web/public/datum-oauth.v1.js is in the tree; this deploy would put the old handler back on the origin"
+            exit 1
+          fi
+          echo "ok: no datum-oauth.v1.js in web/public"
+      - name: Deploy, with the Functions beside the site
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -o pipefail
+          cd web
+          npx --yes wrangler@3 pages deploy public --project-name=aethon-eon --branch=main --commit-dirty=true
+      - name: Read the host back
+        shell: bash
+        run: python3 tools/site-gate.py
