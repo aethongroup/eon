@@ -1,0 +1,33 @@
+name: Hygiene
+# The checks that keep a gate from passing while measuring nothing. Each one carries its own controls
+# and is proved against the real regression that produced it, so a green run here means the rule was
+# applied, not that a regex ran.
+on:
+  push:
+    paths:
+      - 'tools/**'
+      - 'desktop/**'
+      - 'web/**/*.mjs'
+      - '.github/workflows/hygiene.yml'
+  pull_request:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  defaulted-inputs:
+    # A fallback that turns a missing input into a plausible one is how a check stops being a check.
+    # This repo's two instances were both web harnesses whose BASE defaulted to the live site, so a
+    # run with BASE unset measured production while claiming to measure the app. The desktop's update
+    # feed keeps its default and says why in a written reason, because it is the app's own feed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-defaulted-inputs.py --self-test
+      - name: The two real regressions are still caught on the line that was wrong
+        run: python3 tools/ci/lint-defaulted-inputs.py --prove
+      - name: No fallback turns a missing input into a plausible one
+        run: python3 tools/ci/lint-defaulted-inputs.py
