@@ -108,9 +108,12 @@ const osKey = () => (process.platform === 'win32' ? 'windows' : process.platform
 // A static Pages feed, not a Worker. A Worker stops answering when the account's daily request
 // allowance runs out, and then every installed copy stops hearing about releases; a static page has
 // no such allowance. EON_UPDATE_FEED still points it somewhere else for a test.
-// defaulted-input-ok: this is the app's own release feed, not a measurement - an installed copy has to
-// know where its updates live, and there is no second source to compare it against.
-const feedUrl = () => process.env.EON_UPDATE_FEED || 'https://datum-dl.pages.dev/version/eon/' + osKey();
+// The release feed, named once and committed rather than invented at the call site. It stays in this
+// file on purpose: the desktop release gate reads the packaged main.js and fails unless the static feed
+// is named there, which is how the dead workers.dev host was caught. EON_UPDATE_FEED still overrides
+// the whole URL for a test.
+const EON_FEED = 'https://datum-dl.pages.dev/version/eon/';
+const feedUrl = () => process.env.EON_UPDATE_FEED || EON_FEED + osKey();
 function vcmp(a, b) {
   const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
   const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
