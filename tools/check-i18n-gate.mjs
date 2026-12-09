@@ -150,6 +150,9 @@ if (process.argv.includes('--self-test')) {
   fs.mkdirSync(path.join(copy, 'i18n'), { recursive: true });
   for (const f of fs.readdirSync(pub)) if (f.endsWith('.js')) fs.copyFileSync(path.join(pub, f), path.join(copy, f));
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.js')) fs.copyFileSync(path.join(dir, f), path.join(copy, 'i18n', f));
+  /* the gap baseline travels with the copy: the gate reads it from the tree it is pointed at, and without it
+     every named gap reads as a fresh hole */
+  fs.copyFileSync(path.join(root, 'web', 'i18n-missing-keys-baseline.json'), path.join(tmp, 'web', 'i18n-missing-keys-baseline.json'));
   const self = fileURLToPath(import.meta.url);
   const run = () => spawnSync(process.execPath, [self], { env: { ...process.env, EON_ROOT: tmp }, encoding: 'utf8' });
   const results = [];
@@ -167,6 +170,19 @@ if (process.argv.includes('--self-test')) {
   fs.writeFileSync(provFile, provPristine.replace(/"ar": \{"mode": "hand-written"\}/, '"ar": {"mode": "machine-assisted"}'));
   const mode = run(); results.push(['arabic declared machine fails the gate', mode.status === 1 && mode.stdout.includes('arabic-not-declared-hand-written'), '']);
   fs.writeFileSync(provFile, provPristine);
+  /* a gap that is not in the baseline has to fail: the baseline forgives a named hole, not a new one */
+  const base = JSON.parse(fs.readFileSync(path.join(root, 'web', 'i18n-missing-keys-baseline.json'), 'utf8'));
+  const victim = ['fr', 'it', 'pt', 'nl'].find(c => fs.existsSync(path.join(copy, 'i18n', c + '.js')) && !base[c]);
+  if (victim) {
+    const vFile = path.join(copy, 'i18n', victim + '.js');
+    const vPristine = fs.readFileSync(vFile, 'utf8');
+    const vKey = [...asked.keys()].find(k => k.length > 6 && !k.includes('"'));
+    /* packs are written compact by the fill tool and spaced by hand elsewhere, so the hole is cut with a pattern
+       that does not care which */
+    fs.writeFileSync(vFile, vPristine.replace(new RegExp('"' + vKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '": ?"[^"]*", ?'), ''));
+    const hole = run(); results.push(['a gap outside the baseline fails the gate', hole.status === 1 && hole.stdout.includes('language-missing-keys'), '']);
+    fs.writeFileSync(vFile, vPristine);
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
   let bad = 0;
   for (const [name, pass, extra] of results) { console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${extra ? ' :: ' + extra : ''}`); if (!pass) bad++; }
