@@ -3,7 +3,7 @@
    the page should not spend four requests to draw itself.
    This loads the page, watches every request it makes for five seconds, then clicks once to prove
    the deferred sync still happens. Pass the base URL; the default is the production host. */
-import puppeteer from '/tmp/e43/web/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
+import puppeteer from 'puppeteer-core';
 
 const BASE = process.argv[2] || 'https://aethon-eon.pages.dev';
 let fails = 0;

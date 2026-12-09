@@ -6,7 +6,7 @@
    Needs Chrome and a served copy of web/public: pass the base URL, default is the production host.
    The last case reads the popup a signed-in person opens; it answers the account check with a test
    identity, so no real account is involved. */
-import puppeteer from '/tmp/e43/web/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
+import puppeteer from 'puppeteer-core';
 
 const BASE = process.argv[2] || 'https://aethon-eon.pages.dev';
 const HEBREW = /[\u0590-\u05FF]/;
