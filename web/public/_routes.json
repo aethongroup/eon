@@ -9,7 +9,7 @@
     "/404.html",
     "/api/*",
     "/get",
-    "/eon-splash/*"
+    "/eon-splash*"
   ],
   "exclude": []
 }
