@@ -93,8 +93,11 @@ export function callSites(jsPath) {
   /* Only literals shaped like a display string: trimmed, starting with a capital letter or containing a space.
      Without that filter the list fills with object field names ('name', 'purpose', 'home') and the report
      becomes the noise it was meant to cut through. */
+  /* A literal that still contains a quote or a backslash is an artefact of scanning minified source, not a
+     display string: it shows up as `squad "` and `" mission:`. Excluded here rather than left in the findings,
+     because a report where three of ten entries are known noise teaches people to skim the other seven. */
   const literals = [...new Set([...src.matchAll(/'([^'\\\n]{2,80})'/g)].map((m) => m[1].trim()))]
-    .filter((s) => s && (/^[A-Z]/.test(s) || / /.test(s)));
+    .filter((s) => s && (/^[A-Z]/.test(s) || / /.test(s)) && !/["\\]/.test(s));
   return { asks: [...new Set(asks)], literals, bridged };
 }
 
