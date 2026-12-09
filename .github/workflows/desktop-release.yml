@@ -134,7 +134,11 @@ jobs:
           FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
-          VERSION=$(node -p "require('./desktop/package.json').version")
+                    VERSION=$(node -p "require('./desktop/package.json').version")
+          # TAG is a local of the upload step, not of this one: under set -u the reference was unbound and
+          # every platform failed here after its artifacts had already been attached.
+          TAG="eon-desktop-v${VERSION}"
+
           # The feed is static and the workflow that regenerates it is on a 15 minute cron that GitHub
           # actually fires every 1.5 to 2 hours on a quiet repository (measured: 00:46, 02:21, 03:55,
           # 05:29, 07:15). Waiting for that is waiting for an unknown thing, so between two rounds of
@@ -240,6 +244,9 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
+          # TAG is a local of the upload step, not of this one: under set -u the reference was unbound and
+          # every platform failed here after its artifacts had already been attached.
+          TAG="eon-desktop-v${VERSION}"
           # Same helper as windows and mac: poll, ask the feed to rebuild if the first round does not
           # land, poll again, and name the rebuild and what it last read if it still does not land.
           PUBLISHED=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json publishedAt -q .publishedAt)
@@ -358,6 +365,10 @@ jobs:
           FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
-          VERSION=$(node -p "require('./desktop/package.json').version")
+                    VERSION=$(node -p "require('./desktop/package.json').version")
+          # TAG is a local of the upload step, not of this one: under set -u the reference was unbound and
+          # every platform failed here after its artifacts had already been attached.
+          TAG="eon-desktop-v${VERSION}"
+
           PUBLISHED=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json publishedAt -q .publishedAt)
           bash tools/release/wait-for-route.sh "$VERSION" "$PUBLISHED" mac mac-intel
