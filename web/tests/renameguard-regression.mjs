@@ -44,17 +44,39 @@ ok(js.includes("species:'AETHON_EON'"), 'entity species unchanged');
 ok(js.includes('window.AETHONE2E'), 'app still uses the crypto module global');
 ok(crypto.includes("'AETHON-EON-E2E/0.1'") && crypto.includes('root.AETHONE2E'), 'crypto module unchanged');
 
-// 6. the sweep touched copy, never an identifier: DATUM may not be glued to code characters
+// 6. the sweep touched copy, never an identifier: DATUM may not be glued to code characters.
+//    Two narrow corrections, decided by main on 9 Dec 2026, after this check went red on a file that
+//    was right:
+//      - comments are not identifiers. Three of its four hits were one documentation block in
+//        datum-oauth.v1.js, and a guard that fails on prose teaches people to delete prose.
+//      - a name that deliberately migrated is listed here, with the reason and the day, instead of a
+//        blanket rule that forbids what the module legitimately defines. A name in this list was
+//        decided; a name that is not in it is an accident. The list is short enough to read whenever
+//        the next rename is reviewed, which is the point of it.
+const ALLOWED = {
+  DATUM_OAUTH: 'the shared OAuth client global, defined by datum-oauth.v1.js and called by the auth page; renamed from AETHON_OAUTH, decided 9 Dec 2026'
+};
+const stripComments = (f, s) => f.endsWith('.html')
+  ? s.replace(/<!--[\s\S]*?-->/g, '')
+  : s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
 const files = readdirSync(pub).filter(f => /\.(js|html|webmanifest)$/.test(f));
 const glued = [];
 for (const f of files) {
   if (f === 'renameguard-regression.mjs') continue;
-  const s = read(f);
-  for (const m of s.match(/(?:[A-Za-z0-9_$-])DATUM|DATUM[A-Za-z0-9_$-]/g) || []) glued.push(f + ':' + m);
+  const s = stripComments(f, read(f));
+  for (const tok of s.match(/[A-Za-z0-9_$][A-Za-z0-9_$-]*DATUM[A-Za-z0-9_$-]*|DATUM[A-Za-z0-9_$-]*/g) || []) {
+    if (tok === 'DATUM' || ALLOWED[tok]) continue;
+    glued.push(f + ':' + tok);
+  }
 }
 ok(glued.length === 0, 'DATUM never appears inside an identifier or key: ' + glued.slice(0, 5).join(', '));
 const parentAssets = ['datum-mark-mono-light.svg', 'datum-mark-mono-dark.svg'];
-const datumNames = readdirSync(pub, { recursive: true }).filter(f => /datum/i.test(String(f)) && !parentAssets.includes(String(f)));
+/* The same rule for file names: a decided name is listed with its reason, an accident is not. */
+const ALLOWED_FILES = {
+  'datum-oauth.v1.js': 'the shared OAuth client module, served at /datum-oauth.v1.js and loaded by the auth page; its name is the module, not the product'
+};
+const datumNames = readdirSync(pub, { recursive: true }).filter(f => /datum/i.test(String(f))
+  && !parentAssets.includes(String(f)) && !ALLOWED_FILES[String(f)]);
 ok(datumNames.length === 0, 'no file was renamed to DATUM: ' + datumNames.join(', '));
 for (const a of parentAssets) ok(existsSync(path.join(pub, a)), 'parent mark asset present: ' + a);
 ok((js.match(/class="dmk"/g) || []).length >= 2, 'the parent mark sits with the DATUM credit on both surfaces');
