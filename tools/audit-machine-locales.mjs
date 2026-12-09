@@ -80,7 +80,25 @@ const codes = localeCodes(dir);
 const load = c => { const w = { EONTR: {} }; new Function('window', fs.readFileSync(path.join(dir, c + '.js'), 'utf8'))(w); return w.EONTR[c] || {}; };
 const dicts = {}; for (const c of codes) dicts[c] = load(c);
 
+/* The budget per script family, as a multiplier of the English source length with a floor for very short keys.
+   Proxy values: tightest where English is the neighbour (Latin), wider where the script is agglutinative or the
+   writing system spends more characters per word (Indic), tighter where it spends fewer (CJK, Arabic). */
+const FAMILY = { latin: 2.3, latinLong: 2.2, cyrillic: 2.4, greek: 2.4, rtl: 2.3, hebrew: 1.9, indic: 2.5, cjk: 1.1, sea: 2.4 };
+const FAMILY_MIN = { latin: 20, latinLong: 24, cyrillic: 22, greek: 22, rtl: 18, hebrew: 18, indic: 24, cjk: 8, sea: 12 };
+const FAMILY_MEMBERS = {
+  latinLong: ['de','nl','sv','da','no','is','lb','fi','hu','et','tr','af'],
+  cyrillic: ['ru','uk','bg','sr','mk','be','kk','ky','tg','mn'],
+  greek: ['el'],
+  rtl: ['fa','ur','ps','sd','ug','dv'],
+  hebrew: ['he','yi'],
+  indic: ['hi','mr','bn','gu','pa','ta','te','kn','ml','si','ne'],
+  cjk: ['zh','zh-TW','ja','ko'],
+  sea: ['th','lo','km','my'],
+};
+const FAMILY_OF = (c) => Object.keys(FAMILY_MEMBERS).find(f => FAMILY_MEMBERS[f].includes(c)) || 'latin';
+
 const report = {};
+const famStats = {};   /* family -> { cells, over } so the test can hold a rate, not a count */
 for (const c of codes) {
   if (ALLOW_EN.has(c)) continue;
   const d = dicts[c];
@@ -101,17 +119,16 @@ for (const c of codes) {
       const stripped = v.replace(new RegExp(BRANDS.join('|'), 'g'), '').replace(/[^A-Za-z]/g, '');
       if (stripped.length >= 4) f.direction.push([k, v]);
     }
-    /* length: a value more than 2.2x its English source, on keys long enough for that to mean something */
-    /* layout risk, not natural growth: a short label that grew past three times its English, or any value long
-       enough to overflow a card. "No events yet." -> "Aucun evenement pour le moment." is normal and not flagged. */
-    /* a one-letter unit key ("m", "h") or a four-letter word is not a layout risk whatever the ratio, and a long
-       paragraph growing by half is normal. What breaks a layout is a short label that tripled, or a short source
-       turning into a value long enough to overflow a card. */
-    /* a short source is what sits in a button, a pill or a tab. Growth past two and a half times there is where
-       a control starts to overflow or truncate; a long sentence growing by half is not a defect. */
-    /* a heuristic, and reported as a review list rather than a defect count: a very short source that became a
-       long value is where a pill, tab or button truncates. Growth of a long sentence is not flagged. */
-    if ((k.length <= 12 && v.length > 26) || (k.length < 80 && v.length > 140)) f.length.push([k.length, v.length, k, v]);
+    /* Length is a layout question, and layout is per script.
+       PROXY, labelled as one: the real budget is the longest string that still fits the control it goes in, measured
+       on the control itself. Until that exists these multipliers are a review list, not a rule. */
+    const fam = FAMILY_OF(c);
+    if (k.length >= 6 && k.length <= 40) {
+      const st = (famStats[fam] = famStats[fam] || { cells: 0, over: 0 });
+      st.cells++;
+      const budget = Math.max(k.length * FAMILY[fam], FAMILY_MIN[fam]);
+      if (v.length > budget) { st.over++; f.length.push([k.length, v.length, k, v, fam]); }
+    }
   }
   if (SCRIPT[c]) {
     const vals = Object.values(d).map(v => String(v == null ? '' : v)).filter(v => v.length > 3);
@@ -123,8 +140,10 @@ for (const c of codes) {
 }
 const totals = {};
 for (const { counts } of Object.values(report)) for (const [k, n] of Object.entries(counts)) totals[k] = (totals[k] || 0) + n;
-if (asJson) { console.log(JSON.stringify({ locales: codes.length - 1, totals, report }, null, 1)); process.exit(0); }
+if (asJson) { console.log(JSON.stringify({ locales: codes.length - 1, totals, families: famStats, report }, null, 1)); process.exit(0); }
 console.log(`machine locales audited: ${codes.length - 1}   defects: ${JSON.stringify(totals)}`);
+console.log('length by script family (cells over their own budget / cells):');
+for (const [f, st] of Object.entries(famStats).sort()) console.log(`  ${f.padEnd(10)} ${st.over}/${st.cells}  ${(100 * st.over / st.cells).toFixed(2)}%`);
 for (const [c, r] of Object.entries(report).sort((a, b) => Object.values(b[1].counts).reduce((x, y) => x + y, 0) - Object.values(a[1].counts).reduce((x, y) => x + y, 0)).slice(0, 12)) {
   console.log(`\n${c}  ${JSON.stringify(r.counts)}`);
   for (const [cls, ex] of Object.entries(r.examples)) for (const e of ex) console.log(`  ${cls}: ${JSON.stringify(e).slice(0, 200)}`);
