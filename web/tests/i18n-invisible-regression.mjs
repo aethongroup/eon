@@ -14,6 +14,11 @@ const RTL = new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ug', 'yi', 'dv', 'ku']
 // alone carries U+200C in 606 values, so blocking it would break real text. Do not
 // add them to this regex.
 const INVISIBLE = /[\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+// U+200B is the one invisible character that is also orthography: Khmer, Lao and Thai do not put spaces
+// between words, and a zero-width space is how their text offers a line break. Five Khmer values and one
+// Lao value carried one, and they were the reason this check read red for weeks while nothing was wrong
+// with them. In every other language a U+200B is a machine pass leaving a mark, and it still fails.
+const ZWSP_ORTHOGRAPHY = new Set(['km', 'lo', 'th']);
 
 // A run needs an isolate when its edges or interior punctuation are neutral
 // (ASCII punctuation), or when it is a URL. Same rule the app uses at paint time.
@@ -43,6 +48,7 @@ function checkValue(locale, value) {
   for (const h of hits) {
     const ch = h[0];
     if (ch !== LRI && ch !== PDI) {
+      if (ch === '\u200B' && ZWSP_ORTHOGRAPHY.has(locale)) continue;
       problems.push(`U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} (not allowed anywhere)`);
       continue;
     }
@@ -84,6 +90,9 @@ const planted = [
   ['ar', 'مهام ونتائج\u2066EONP/1.0\u2069', true, 'paired isolate around a Latin token is allowed'],
   ['ar', 'مهام\u2066ونتائج\u2069 EONP/1.0', false, 'isolate that does not wrap a Latin token'],
   ['ar', 'مهام\u200bونتائج', false, 'U+200B'],
+  ['tr', 'iletilen sonuç\u200b {0}', false, 'U+200B in a Latin-script locale is junk, not orthography'],
+  ['km', 'បានបង្កើត\u200bដោយ {0}', true, 'U+200B is a Khmer word break and is allowed'],
+  ['lo', 'ສ້າງ\u200bແລ້ວ {0}', true, 'U+200B is a Lao word break and is allowed'],
   ['he', 'משימות\u202bותוצאות\u202c', false, 'U+202B'],
   ['ar', 'مهام \u2066EONP/1.0\u2069 و\u2066v0.54\u2069', true, 'two risky pairs are fine'],
   ['fa', 'می\u200cشود \u2066EONP/1.0\u2069', true, 'ZWNJ is orthography and is allowed'],
