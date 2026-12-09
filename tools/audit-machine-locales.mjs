@@ -77,6 +77,17 @@ const SCRIPT = {
   ko: /[\uAC00-\uD7AF]/,
 };
 const codes = localeCodes(dir);
+
+/* A locale is a file whose own bytes declare a pack, and a change to a pack's shape can stop a file being
+   recognised without anything failing: a comment above window.EONTR once took this set from 97 to 10, and the
+   audit then measured ten languages and called it clean. So the set has a floor. If it drops, the audit fails
+   by name and says what it expected - a shrunken set is not a smaller audit, it is a broken one. */
+const LOCALE_FLOOR = 96;
+if (codes.length - 1 < LOCALE_FLOOR) {
+  console.error(`FAIL locale set: expected at least ${LOCALE_FLOOR} locales, found ${codes.length - 1}.`);
+  console.error('A pack whose shape changed is no longer recognised as a locale. Check tools/i18n-locale-set.mjs and the pack files.');
+  process.exit(1);
+}
 const load = c => { const w = { EONTR: {} }; new Function('window', fs.readFileSync(path.join(dir, c + '.js'), 'utf8'))(w); return w.EONTR[c] || {}; };
 const dicts = {}; for (const c of codes) dicts[c] = load(c);
 

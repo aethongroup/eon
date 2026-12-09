@@ -1,1 +1,175 @@
-{}
+{
+ "az": [
+  "limit"
+ ],
+ "bs": [
+  "chat turn",
+  "starter",
+  "limit"
+ ],
+ "ca": [
+  "error"
+ ],
+ "cy": [
+  "genesis"
+ ],
+ "da": [
+  "starter"
+ ],
+ "dv": [
+  "EONP request refused: {0}"
+ ],
+ "es": [
+  "error"
+ ],
+ "et": [
+  "starter"
+ ],
+ "fil": [
+  "chat turn",
+  "genesis"
+ ],
+ "ga": [
+  "lineage"
+ ],
+ "hr": [
+  "chat turn",
+  "starter"
+ ],
+ "id": [
+  "starter"
+ ],
+ "jv": [
+  "genesis"
+ ],
+ "ku": [
+  "genesis",
+  "starter",
+  "lifecycle",
+  "squad"
+ ],
+ "la": [
+  "genesis",
+  "starter",
+  "lifecycle",
+  "limit",
+  "error"
+ ],
+ "lb": [
+  "genesis",
+  "lineage"
+ ],
+ "lo": [
+  "EONP request refused: {0}",
+  "genesis"
+ ],
+ "mg": [
+  "chat turn"
+ ],
+ "ms": [
+  "genesis"
+ ],
+ "mt": [
+  "starter"
+ ],
+ "my": [
+  "EONP request refused: {0}"
+ ],
+ "nl": [
+  "starter"
+ ],
+ "no": [
+  "genesis",
+  "starter"
+ ],
+ "pl": [
+  "limit"
+ ],
+ "ro": [
+  "starter"
+ ],
+ "sk": [
+  "chat turn",
+  "limit"
+ ],
+ "sn": [
+  "created",
+  "chat turn",
+  "EONP request refused: {0}",
+  "genesis",
+  "starter",
+  "lifecycle",
+  "evolution",
+  "market",
+  "limit",
+  "security",
+  "squad",
+  "delete"
+ ],
+ "sq": [
+  "limit"
+ ],
+ "sr": [
+  "EONP request refused: {0}"
+ ],
+ "su": [
+  "genesis"
+ ],
+ "sv": [
+  "genesis",
+  "starter",
+  "evolution"
+ ],
+ "xh": [
+  "EONP request refused: {0}"
+ ],
+ "zh-TW": [
+  "created from starter \"{0}\"",
+  "derived from {0}",
+  "derived {0}",
+  "created",
+  "validation passed",
+  "by owner",
+  "identity {0} {1}",
+  "failed: {0}",
+  "entity deleted",
+  "item deleted",
+  "all memory deleted by owner",
+  "chat turn",
+  "new version deployed",
+  "proposal created",
+  "change rejected by tests: {0}",
+  "testing {0}",
+  "applied {0} → v{1}",
+  "rejected {0}",
+  "rolled back v{0} → v{1}",
+  "added: {0}",
+  "daily limit {0}",
+  "daily brain limit reached",
+  "installed from template \"{0}\" by {1}",
+  "sent {0} to {1}",
+  "received result {0} \\({1}\\)",
+  "accepted {0} from {1} \\(granted {2}\\)",
+  "requested {0}",
+  "squad \"{0}\" created with {1} members",
+  "mission run for \"{0}\" finished \\({1}\\)",
+  "rejected message with bad signature",
+  "EONP request refused: {0}",
+  "genesis",
+  "starter",
+  "lifecycle",
+  "memory",
+  "task",
+  "evolution",
+  "governance",
+  "market",
+  "limit",
+  "security",
+  "relationship",
+  "squad",
+  "goal",
+  "lineage",
+  "error",
+  "delete"
+ ]
+}

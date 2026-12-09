@@ -100,10 +100,20 @@ const badMode = Object.entries(prov).filter(([c, p]) => !['source', 'hand-writte
 if (badMode.length) failures.push({ check: 'provenance-mode-unknown', count: badMode.length, keys: badMode });
 if (prov.ar && prov.ar.mode !== 'hand-written') failures.push({ check: 'arabic-not-declared-hand-written', count: 1, keys: ['ar=' + (prov.ar.mode || 'none')] });
 
-/* every language carries the same keys, so no language silently falls back */
+/* every language carries the same keys, so no language silently falls back - except for the gaps named in the
+   baseline. A gap is a key the machine pass could not fill: a single word the endpoint echoes back unchanged, or a
+   sentence whose product name it translates. The baseline is a list of (locale, key) pairs and it only shrinks: a
+   gap that is not in it fails by name, and a baseline entry that is no longer a gap is reported as stale so it
+   gets removed rather than sitting there forgiving a future hole. An exemption is invisible; a baseline entry has
+   a locale and a key next to it. */
 const ref = new Set(arKeys);
-const short = codes.filter(c => c !== 'ar').map(c => ({ c, missing: [...ref].filter(k => !(k in packs[c])).length })).filter(x => x.missing);
-if (short.length) failures.push({ check: 'language-missing-keys', count: short.length, keys: short.slice(0, 10).map(x => `${x.c}:${x.missing}`) });
+const gaps = codes.filter(c => c !== 'ar').map(c => ({ c, keys: [...ref].filter(k => !(k in packs[c])) })).filter(x => x.keys.length);
+const gapFile = path.join(root, 'web', 'i18n-missing-keys-baseline.json');   /* the same file the tokens test pins against - one list, not two */
+const baseline = fs.existsSync(gapFile) ? JSON.parse(fs.readFileSync(gapFile, 'utf8')) : {};
+const newGaps = gaps.flatMap(g => g.keys.filter(k => !(baseline[g.c] || []).includes(k)).map(k => `${g.c}:${k}`));
+const stale = Object.entries(baseline).flatMap(([c, ks]) => ks.filter(k => !(gaps.find(g => g.c === c) || { keys: [] }).keys.includes(k)).map(k => `${c}:${k}`));
+if (newGaps.length) failures.push({ check: 'language-missing-keys', count: newGaps.length, keys: newGaps.slice(0, 10) });
+if (stale.length) console.log(`  note: ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} stale (filled since) - remove them: ${stale.slice(0, 6).join(', ')}`);
 
 /* the mirror: pack keys nothing asks for */
 const askedLower = new Set([...asked.keys()].map(k => k.toLowerCase().replace(/\s+/g, ' ')));

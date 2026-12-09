@@ -99,6 +99,9 @@ for (const [c, add] of Object.entries(written)) {
   const d = { ...dicts[c], ...add };
   fs.writeFileSync(fileOf(c), `window.EONTR=window.EONTR||{};window.EONTR["${c}"]=${JSON.stringify(d)};\n`);
 }
-console.log(`wrote ${Object.values(written).reduce((a, o) => a + Object.keys(o).length, 0)} value(s) across ${Object.keys(written).length} locale(s)`);
+/* A 429 window writes nothing, and "wrote 0" on its own reads like a batch with nothing to do. Say what was
+   asked, what validated and what was written, so a throttle is visible as a throttle. */
+const wroteN = Object.values(written).reduce((a, o) => a + Object.keys(o).length, 0);
+console.log(`asked ${total} value(s), validated ${total - bad.length}, wrote ${wroteN} across ${Object.keys(written).length} locale(s)`);
 
 if (bad.length) { console.error(`rejected ${bad.length} value(s), the rest written:\n  ` + bad.slice(0, 20).join('\n  ')); process.exit(1); }
