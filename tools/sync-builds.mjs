@@ -1,8 +1,30 @@
 // Keeps the three client builds identical to the web build (web/public is the single source of truth).
 //   node tools/sync-builds.mjs            copy web/public -> desktop/renderer, android/www, android assets
 //   node tools/sync-builds.mjs --check    exit 1 and list every file that has drifted (used by the tests)
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+//
+// THESE TREES ARE GENERATED. Do not edit desktop/renderer, android/www or the android assets by hand - an edit
+// there is a copy of a web/public file, and the next sync overwrites it without a trace. Change web/public
+// instead. Two things are genuinely theirs and are left alone by the copy: splash.css (all three) and
+// native-shim.js (the two android trees).
+//
+// A hand-edit is caught before it is lost: if any target path has uncommitted changes, this refuses to run and
+// says which, so the edit is still in the working tree to keep or commit. --force is for the case where the
+// dirty files are a sync you have not committed yet, and you mean to overwrite them.
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/* Refuse to overwrite uncommitted work in a generated tree. The copy cannot tell a hand-edit from a stale copy,
+   so the only safe moment to catch one is before the write. */
+if (!process.argv.includes('--force') && !process.argv.includes('--check')) {
+  const st = spawnSync('git', ['status', '--porcelain', '--', 'desktop/renderer', 'android/www', 'android/android/app/src/main/assets/public'], { cwd: root, encoding: 'utf8' });
+  const dirty = (st.stdout || '').trim();
+  if (dirty) {
+    console.error('refusing to sync: a generated tree has uncommitted changes.');
+    console.error('These trees are generated from web/public - a change here is overwritten by the next sync.');
+    console.error('Commit it if it is real, discard it if it is not, or pass --force to overwrite on purpose.\n');
+    console.error(dirty.split('\n').slice(0, 12).join('\n'));
+    process.exit(1);
+  }
+}
 const SRC = path.join(root, 'web/public');
 const NATIVE_SHIM = '<script src="native-shim.js"></script>';
 const TARGETS = [
