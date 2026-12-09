@@ -140,7 +140,9 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
-          npx electron-builder --linux 2>&1 | tail -20
+          # AppImage is the default linux target and deb is not: asking for both by name is what
+          # makes the deb exist at all, and /version/eon/linux-deb has nothing to serve without it.
+          npx electron-builder --linux AppImage deb 2>&1 | tail -20
           ls -l dist
       - name: Prove the packaged app asks the live feed
         shell: bash
