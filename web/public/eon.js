@@ -194,11 +194,16 @@ function legalRow(){
 }
 /* The shared control repaints its label when it learns the account state, in English or Arabic only, and it
    does it after EON has drawn the header. This puts EON's own word back when it differs, and never touches the
-   label when it is the signed-in address, which is the user's own text. */
+   label when it is the signed-in address, which is the user's own text.
+   Who is signed in is the control's fact, so this reads the state the control painted instead of asking the
+   auth module separately: AethonAuth.user() can still be empty for a moment after a sign-in, and the old check
+   then put "Sign in" back over a correct label about 130ms later, leaving the button with its signed-in class
+   and initials and a signed-out word - a control disagreeing with itself. `on` is the class the control paints
+   from, written in the same paint() that sets the label, so the two cannot part. */
 function ownPillLabel(){
   try{
     var b=document.getElementById('datumAccountBtn')||accBtn;if(!b)return;
-    if((meEmail()||'').trim())return;
+    if(b.classList.contains('on')||(meEmail()||'').trim())return;
     var want=L('Sign in'),lbl=b.querySelector('.lbl');
     if(lbl&&lbl.textContent!==want)lbl.textContent=want;
     var t=L('DATUM account');
@@ -225,7 +230,10 @@ try{
     if(moRoot)mo.observe(moRoot,{childList:true,subtree:true,characterData:true});
   }
 }catch(e){}
-function meEmail(){try{var u=window.AethonAuth&&window.AethonAuth.user&&window.AethonAuth.user();return u&&u.email||''}catch(e){return ''}}
+/* The one reader of who is signed in: the shared account control's own account state. EON used to read the
+   auth module here as well, which is the second copy of one fact that let the header disagree with the control
+   it was painting over. */
+function meEmail(){try{var d=window.DatumAccount;var u=d&&d.user&&d.user();return (u&&u.email)||''}catch(e){return ''}}
 function hdr(){var h={'content-type':'application/json'};var t=tok();if(t)h.authorization='Bearer '+t;return h}
 var pushT=null,syncing=false,syncState='';
 function schedPush(){if(!tok())return;clearTimeout(pushT);pushT=setTimeout(function(){sync(false)},2500)}
