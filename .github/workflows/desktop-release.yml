@@ -22,7 +22,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  payload:
+    # The package must carry the web build the site serves. 1.12.11 shipped an eon.js 35 token-lines
+    # behind the site: five English layer names in the Arabic About page, a header that could paint
+    # "Sign in" over a signed-in button, and a second reader of who is signed in. desktop/renderer is
+    # generated from web/public, but nothing compared the two before a package was built.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: The comparison still catches a planted drift
+        run: node tools/desktop-parity-check.mjs --self-test
+      - name: desktop/renderer equals web/public, except the build fingerprint
+        run: node tools/desktop-parity-check.mjs
+      - name: What each pack does not translate, per surface
+        run: node tools/i18n-coverage.mjs
   windows:
+    needs: payload
     if: ${{ inputs.platform == 'both' || inputs.platform == 'win' }}
     runs-on: windows-latest
     timeout-minutes: 40
@@ -126,6 +145,7 @@ jobs:
           bash tools/release/wait-for-route.sh "$VERSION" "$PUBLISHED" windows
 
   linux:
+    needs: payload
     if: ${{ inputs.platform == 'both' || inputs.platform == 'linux' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -226,6 +246,7 @@ jobs:
           bash tools/release/wait-for-route.sh "$VERSION" "$PUBLISHED" linux linux-deb
 
   macos:
+    needs: payload
     if: ${{ inputs.platform == 'both' || inputs.platform == 'mac' }}
     # Not macos-latest: that label is arm64, and GitHub's hosted arm64 pool refused to give us a
     # runner (three queued jobs came back "The job was not acquired by Runner of type hosted even

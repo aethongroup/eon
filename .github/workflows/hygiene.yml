@@ -47,6 +47,25 @@ jobs:
         run: node tools/check-i18n-gate.mjs --self-test
       - name: No key a call site asks for is missing from the Arabic pack
         run: node tools/check-i18n-gate.mjs
+  payload-parity:
+    # Two checks for one defect shape: a build that carries a different payload than the site, and a
+    # payload that quietly prints English because a lookup missed. The second is a report, not a gate -
+    # the packs have misses today, and a permanently red job teaches people to ignore it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The parity comparison still catches a planted drift
+        run: node tools/desktop-parity-check.mjs --self-test
+      - name: desktop/renderer equals web/public, except the build fingerprint
+        run: node tools/desktop-parity-check.mjs
+      - name: The coverage instrument still counts a planted miss
+        run: node tools/i18n-coverage.mjs --self-test
+      - name: What each pack does not translate, per surface
+        run: node tools/i18n-coverage.mjs
   brand-latin:
     # Product names stay Latin in every language, and the pack values around them stay clean. This check
     # existed and sat red: af.js failed on twenty correct Afrikaans sentences because {0} - the app's own
