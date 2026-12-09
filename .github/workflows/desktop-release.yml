@@ -109,18 +109,18 @@ jobs:
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
       - name: The route now offers this version for this platform
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
-          # The static feed sits behind a 5 minute edge cache (cache-control max-age=300), so a
-          # correct upload can still read stale for a few minutes. 30 x 20s waits it out instead of
-          # reporting a good build as a broken one.
-          for i in $(seq 1 30); do
-            feed=$(curl -s "https://datum-dl.pages.dev/version/eon/windows?refresh=1")
-            echo "$feed" | grep -q "\"version\": \"$VERSION\"" && { echo "$feed"; echo "route offers $VERSION for windows"; exit 0; }
-            echo "attempt $i: not yet"; sleep 20
-          done
-          echo "$feed"; echo "route still does not offer $VERSION for windows"; exit 1
+          # The feed is static and the workflow that regenerates it is on a 15 minute cron that GitHub
+          # actually fires every 1.5 to 2 hours on a quiet repository (measured: 00:46, 02:21, 03:55,
+          # 05:29, 07:15). Waiting for that is waiting for an unknown thing, so between two rounds of
+          # polling this asks the feed to rebuild itself - idempotent, never fails the build, and the
+          # rebuild this build caused rather than one that may be two hours away. The 5 minute edge cache
+          # is why the helper asks with ?refresh=1.
+          bash tools/release/wait-for-route.sh "$VERSION" windows
 
   linux:
     if: ${{ inputs.platform == 'both' || inputs.platform == 'linux' }}
@@ -210,21 +210,14 @@ jobs:
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
       - name: The linux routes now offer this version
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
-          for i in $(seq 1 30); do
-            ok=1
-            for os in linux linux-deb; do
-              feed=$(curl -s "https://datum-dl.pages.dev/version/eon/$os?refresh=1")
-              echo "--- $os"
-              echo "$feed"
-              echo "$feed" | grep -q "\"version\": \"$VERSION\"" || ok=0
-            done
-            [ "$ok" = "1" ] && { echo "both linux routes offer $VERSION"; exit 0; }
-            echo "attempt $i: not yet"; sleep 20
-          done
-          echo "$feed"; echo "the linux routes still do not offer $VERSION"; exit 1
+          # Same helper as windows and mac: poll, ask the feed to rebuild if the first round does not
+          # land, poll again, and name the rebuild and what it last read if it still does not land.
+          bash tools/release/wait-for-route.sh "$VERSION" linux linux-deb
 
   macos:
     if: ${{ inputs.platform == 'both' || inputs.platform == 'mac' }}
@@ -332,21 +325,9 @@ jobs:
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
       - name: The routes now offer this version for both mac platforms
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
-          # The static feed sits behind a 5 minute edge cache (cache-control max-age=300), so a
-          # correct upload can still read stale for a few minutes. 30 x 20s waits it out instead of
-          # reporting a good build as a broken one.
-          for i in $(seq 1 30); do
-            ok=1
-            for os in mac mac-intel; do
-              feed=$(curl -s "https://datum-dl.pages.dev/version/eon/$os?refresh=1")
-              echo "--- $os"
-              echo "$feed"
-              echo "$feed" | grep -q "\"version\": \"$VERSION\"" || ok=0
-            done
-            [ "$ok" = "1" ] && { echo "both mac routes offer $VERSION"; exit 0; }
-            echo "attempt $i: not yet"; sleep 20
-          done
-          echo "a mac route still does not offer $VERSION"; exit 1
+          bash tools/release/wait-for-route.sh "$VERSION" mac mac-intel

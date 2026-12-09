@@ -65,3 +65,18 @@ jobs:
         run: node web/tests/brand-latin-regression.mjs --selftest
       - name: Every pack keeps its product names Latin and carries no junk token
         run: node web/tests/brand-latin-regression.mjs
+
+  feed-rebuild:
+    # The desktop release used to wait for a feed rebuild that a cron was supposed to produce. That cron
+    # is set to every 15 minutes and GitHub fires it every 1.5 to 2 hours on a quiet repository, so a
+    # release whose artifacts were all correct could wait two hours for a rebuild nobody had asked for.
+    # The build now asks for the rebuild it needs. Both halves are proved here without dispatching
+    # anything: a stub gh stands in for GitHub and a stub curl for the feed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: A rebuild is asked for once, and never beside one already running
+        run: bash tools/release/feed-rebuild-request-test.sh
+      - name: The route check asks for a rebuild, and names it when the feed lags
+        run: bash tools/release/wait-for-route-test.sh
