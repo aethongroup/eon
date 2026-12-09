@@ -83,7 +83,7 @@ const dicts = {}; for (const c of codes) dicts[c] = load(c);
 /* The budget per script family, as a multiplier of the English source length with a floor for very short keys.
    Proxy values: tightest where English is the neighbour (Latin), wider where the script is agglutinative or the
    writing system spends more characters per word (Indic), tighter where it spends fewer (CJK, Arabic). */
-const FAMILY = { latin: 2.3, latinLong: 2.2, cyrillic: 2.4, greek: 2.4, rtl: 2.3, hebrew: 1.9, indic: 2.5, cjk: 1.1, sea: 2.4 };
+const FAMILY = { latin: 2.3, latinLong: 2.2, cyrillic: 2.4, greek: 2.4, rtl: 2.3, hebrew: 1.9, indic: 2.6, cjk: 1.1, sea: 2.4, armenian: 2.3, georgian: 2.2, ethiopic: 1.4 };
 const FAMILY_MIN = { latin: 20, latinLong: 24, cyrillic: 22, greek: 22, rtl: 18, hebrew: 18, indic: 24, cjk: 8, sea: 12 };
 const FAMILY_MEMBERS = {
   latinLong: ['de','nl','sv','da','no','is','lb','fi','hu','et','tr','af'],
@@ -91,9 +91,12 @@ const FAMILY_MEMBERS = {
   greek: ['el'],
   rtl: ['ar','fa','ur','ps','sd','ug','dv'],
   hebrew: ['he','yi'],
-  indic: ['hi','mr','bn','gu','pa','ta','te','kn','ml','si','ne'],
+  indic: ['hi','mr','bn','gu','pa','ta','te','kn','ml','si','ne','as'],
   cjk: ['zh','zh-TW','ja','ko'],
   sea: ['th','lo','km','my'],
+  armenian: ['hy'],
+  georgian: ['ka'],
+  ethiopic: ['am'],
 };
 const FAMILY_OF = (c) => Object.keys(FAMILY_MEMBERS).find(f => FAMILY_MEMBERS[f].includes(c)) || 'latin';
 

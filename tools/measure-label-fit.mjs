@@ -24,6 +24,7 @@ const WIDTH = Number(arg('--width', 320));
 const asJson = process.argv.includes('--json');
 
 const cells = JSON.parse(execFileSync('node', [path.join(root, 'tools', 'audit-machine-locales.mjs'), '--cells'], { encoding: 'utf8' }));
+const FROM = Number(arg('--from', 0)), TO = Number(arg('--to', 1e9));
 const byLocale = {};
 for (const [code, klen, vlen, key, value, fam] of cells) (byLocale[code] = byLocale[code] || []).push({ klen, vlen, key, value, fam });
 
@@ -63,27 +64,50 @@ const scan = () => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
     const control = /^(BUTTON|A|LABEL|SUMMARY)$/.test(el.tagName) || /(^|[\s_-])(pill|chip|btn|button|tab|badge|tag|action|row)([\s_-]|$)/i.test(el.className || '');
+    /* A control that grew to two lines is not a defect - a control that keeps its height while the text spills
+       past it is. So this measures the box, not the line count: clipped horizontally, or content taller than the
+       box it was given. Whether wrapping is allowed is the CSS's decision, and this only reports what happened. */
     const clipped = el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'visible';
-    const wrapped = el.clientHeight > lineH(el) * 1.55;
-    out.push({ text: own, tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 60), control, clipped, wrapped, sw: el.scrollWidth, cw: el.clientWidth, h: Math.round(r.height) });
+    const spilled = el.scrollHeight > el.clientHeight + 1;
+    const lines = Math.max(1, Math.round(el.clientHeight / lineH(el)));
+    out.push({ text: own, tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 60), control, clipped, spilled, lines, sw: el.scrollWidth, cw: el.clientWidth, h: Math.round(r.height) });
   }
   return out;
 };
 
 const verdict = { fits: [], clipped: [], wrapped: [], unmeasured: [] };
-for (const [code, list] of Object.entries(byLocale)) {
+const allCodes = Object.keys(byLocale);
+const sliceCodes = allCodes.slice(FROM, TO);
+for (const [code, list] of Object.entries(byLocale).filter(([c]) => sliceCodes.includes(c))) {
   let els = [];
   for (let attempt = 0; attempt < 2 && !els.length; attempt++) {
     try {
       await page.goto(`${base}/?lang=${code}`, { waitUntil: 'domcontentloaded', timeout: 25000 });
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise(r => setTimeout(r, 1100));
       /* every tab in the app's own nav, by position: the labels are translated, the order is not */
       const tabs = await page.evaluate(() => document.querySelectorAll('nav a, nav button').length);
       els = await page.evaluate(scan);
       for (let i = 0; i < Math.min(tabs, 6); i++) {
         try {
           await page.evaluate(n => { const a = document.querySelectorAll('nav a, nav button')[n]; if (a) a.click(); }, i);
-          await new Promise(r => setTimeout(r, 900));
+          await new Promise(r => setTimeout(r, 650));
+          els = els.concat(await page.evaluate(scan));
+        } catch { await recycle(); await page.goto(`${base}/?lang=${code}`, { waitUntil: 'domcontentloaded', timeout: 25000 }); await new Promise(r => setTimeout(r, 1200)); }
+      }
+      /* the panels behind Home's cards - settings, permissions, keys, the federation inbox, the marketplace.
+         They are where most labels live and the five tabs never reach them. Click one, read it, come home. */
+      for (let i = 0; i < 14; i++) {
+        try {
+          await page.evaluate(() => { const a = document.querySelectorAll('nav a, nav button')[0]; if (a) a.click(); });
+          await new Promise(r => setTimeout(r, 350));
+          const opened = await page.evaluate(n => {
+            const els = [...document.querySelectorAll('main button, main a, main [role=button]')]
+              .filter(e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !e.closest('nav'); });
+            if (!els[n]) return false;
+            els[n].click(); return true;
+          }, i);
+          if (!opened) break;
+          await new Promise(r => setTimeout(r, 600));
           els = els.concat(await page.evaluate(scan));
         } catch { await recycle(); await page.goto(`${base}/?lang=${code}`, { waitUntil: 'domcontentloaded', timeout: 25000 }); await new Promise(r => setTimeout(r, 1200)); }
       }
@@ -96,14 +120,15 @@ for (const [code, list] of Object.entries(byLocale)) {
     const hit = els.find(e => norm(e.text) === want) || els.find(e => norm(e.text).includes(want));
     if (!hit) { verdict.unmeasured.push({ code, ...c }); continue; }
     if (hit.clipped) verdict.clipped.push({ code, control: `${hit.tag}.${hit.cls}`, sw: hit.sw, cw: hit.cw, ...c });
-    else if (hit.wrapped && hit.control) verdict.wrapped.push({ code, control: `${hit.tag}.${hit.cls}`, h: hit.h, ...c });
-    else verdict.fits.push({ code, ...c });
+    else if (hit.spilled && hit.control) verdict.wrapped.push({ code, control: `${hit.tag}.${hit.cls}`, h: hit.h, ...c });
+    else verdict.fits.push({ code, ...c, lines: hit.lines });
   }
 }
 await b.close();
 srv.close();
 
-const summary = { width: WIDTH, cells: cells.length, fits: verdict.fits.length, clipped: verdict.clipped.length, wrapped: verdict.wrapped.length, unmeasured: verdict.unmeasured.length };
+const seenCells = sliceCodes.reduce((n, c) => n + byLocale[c].length, 0);
+const summary = { width: WIDTH, range: [FROM, Math.min(TO, allCodes.length)], locales: sliceCodes.length, cells: seenCells, fits: verdict.fits.length, clipped: verdict.clipped.length, wrapped: verdict.wrapped.length, unmeasured: verdict.unmeasured.length };
 if (asJson) { console.log(JSON.stringify({ summary, ...verdict }, null, 1)); process.exit(0); }
-console.log(`label fit at ${WIDTH}px over ${cells.length} flagged cells: ${verdict.fits.length} fit, ${verdict.clipped.length} clipped, ${verdict.wrapped.length} wrapped in a control, ${verdict.unmeasured.length} not on a screen this run reached`);
+console.log(`label fit at ${WIDTH}px, locales ${FROM}-${Math.min(TO, allCodes.length)} of ${allCodes.length}, ${seenCells} flagged cells: ${verdict.fits.length} fit, ${verdict.clipped.length} clipped, ${verdict.wrapped.length} wrapped in a control, ${verdict.unmeasured.length} not on a screen this run reached`);
 for (const d of [...verdict.clipped, ...verdict.wrapped]) console.log(`  ${d.code}  "${d.key}" -> ${d.control}  ${d.clipped ? `clipped ${d.sw}>${d.cw}` : `wrapped to ${d.h}px`}  ${JSON.stringify(d.value).slice(0, 70)}`);
