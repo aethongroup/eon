@@ -144,6 +144,13 @@ if (json) {
   const worst = [...rows].sort((a, b) => (b.missing.length + b.english.length) - (a.missing.length + a.english.length));
   console.log('per pack, worst first:');
   for (const r of worst.slice(0, 15)) console.log(`  ${r.lang.padEnd(6)} ${String(r.keys).padStart(5)} keys   missing ${String(r.missing.length).padStart(4)}   english ${String(r.english.length).padStart(4)}`);
+  const placed = [...keySurface.keys()].filter((k) => keySurface.get(k) !== 'app' && keySurface.get(k) !== 'unattributed').length;
+  const totalMiss = rows.reduce((n, r) => n + r.missing.length + r.english.length, 0);
+  const placedMiss = rows.reduce((n, r) => n + [...r.missing, ...r.english].filter((k) => { const s = keySurface.get(k); return s && s !== 'app' && s !== 'unattributed'; }).length, 0);
+  const pct = totalMiss ? Math.round((placedMiss / totalMiss) * 100) : 0;
+  console.log(`\nper surface: this map is PARTIAL. ${placed} of ${refSize} keys can be placed in a view (the rest are`);
+  console.log(`built as expressions, not written as data-i="key" or T('key')), so the surface lines below cover`);
+  console.log(`${placedMiss} of ${totalMiss} misses (${pct}%). The per-pack counts above are the complete number.`);
   console.log('\nper surface (packs with at least one miss):');
   const surf = [...bySurface].map(([s, m]) => ({ s, langs: [...m].filter(([, v]) => v.missing + v.english > 0), total: [...m].reduce((n, [, v]) => n + v.missing + v.english, 0) })).sort((a, b) => b.total - a.total);
   for (const { s, langs, total } of surf.slice(0, 20)) {
