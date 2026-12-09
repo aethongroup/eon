@@ -96,7 +96,16 @@ jobs:
           shopt -s nullglob
           files=(desktop/dist/*.exe desktop/dist/*.dmg "desktop/EON-${VERSION}-windows.sha256")
           printf 'uploading to %s: %s\n' "$TAG" "${files[@]}"
-          gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
+          # A new version has no release yet: the tag is created here, published rather than draft
+          # (a draft's tag still shadows the feed routes). The resolver falls through to the next
+          # older tag while an asset is missing, so the few seconds with a bare tag break nothing.
+          # Both platform jobs run at once, so losing the race to create it is fine.
+          if ! gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            gh release create "$TAG" --repo aethongroup/aethon-desktop \
+              --title "EON ${VERSION}" \
+              --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
+              || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
+          fi
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
       - name: The route now offers this version for this platform
         shell: bash
@@ -206,7 +215,16 @@ jobs:
           shopt -s nullglob
           files=(desktop/dist/*.dmg "desktop/EON-${VERSION}-mac.sha256")
           printf 'uploading to %s: %s\n' "$TAG" "${files[@]}"
-          gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
+          # A new version has no release yet: the tag is created here, published rather than draft
+          # (a draft's tag still shadows the feed routes). The resolver falls through to the next
+          # older tag while an asset is missing, so the few seconds with a bare tag break nothing.
+          # Both platform jobs run at once, so losing the race to create it is fine.
+          if ! gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            gh release create "$TAG" --repo aethongroup/aethon-desktop \
+              --title "EON ${VERSION}" \
+              --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
+              || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
+          fi
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
       - name: The routes now offer this version for both mac platforms
         shell: bash
