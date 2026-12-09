@@ -32,10 +32,12 @@ export function dialectHits(strings) {
 const fails = [];
 const bundle = fs.readFileSync(path.join(root, 'web/public/eon.js'), 'utf8');
 const inline = arabicLiterals(bundle);
-/* Arabic chrome moved out of the bundle and into i18n/ar.js, so the bundle legitimately carries only the audit
-   vocabulary, the plural forms and the starter genomes. The full-set guard is the locale check below; this one
-   stays low but non-zero so a scanner reading an empty or wrong file still fails. */
-if (inline.length < 40) fails.push(`only ${inline.length} Arabic literals found in the bundle - the scanner is looking at the wrong file`);
+/* Every Arabic UI string now lives in i18n/ar.js - the last two tables in the bundle (the category words and the
+   activity rewrites) were folded into the pack - so the bundle carries almost no Arabic. The full-set guard is the
+   locale check below, which requires the whole key set; this one stays non-zero so a scanner reading an empty or
+   wrong file still fails, and it is deliberately not the number it used to be, because the bundle changed shape
+   on purpose and a stale floor here would fail for the change rather than for a defect. */
+if (inline.length < 1) fails.push(`no Arabic literals found in the bundle at all - the scanner is looking at the wrong file`);
 const inlineHits = dialectHits(inline);
 if (inlineHits.length) fails.push(`bundle has ${inlineHits.length} dialect string(s), first: ${inlineHits[0]}`);
 
