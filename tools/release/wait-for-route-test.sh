@@ -7,6 +7,12 @@
 #                                            message names the outcome, the time and what it last read
 #   3 it appears only after the rebuild   -> success, and the message says the rebuild came first
 #   4 only one of two routes offers it    -> failure, because a half-landed feed is not a landing
+#   5 the version is offered by a generation older than the release -> failure. This is the 9 Dec shape
+#                                            the other way round: the string matches and the feed that
+#                                            says so predates the release, so it is describing another
+#                                            build. The failure names the generation it waited for.
+#   6 the version is offered by a generation at or after the publish time -> success, and the message
+#                                            names the generation.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/wait-for-route.sh"
@@ -23,13 +29,14 @@ url=""
 for a in "$@"; do case "$a" in http*) url=$a ;; esac; done
 os=${url##*/version/eon/}; os=${os%%\?*}
 case "${FEED_CASE}" in
-  offered) v=1.12.11 ;;
-  never)   v=1.12.10 ;;
-  flip)    if [ "$n" -gt 4 ]; then v=1.12.11; else v=1.12.10; fi ;;
-  partial) if [ "$os" = "linux" ]; then v=1.12.11; else v=1.12.10; fi ;;
-  *)       v=1.12.10 ;;
+  offered) v=1.12.11; g=$GEN_AFTER ;;
+  never)   v=1.12.10; g=$GEN_AFTER ;;
+  flip)    if [ "$n" -gt 4 ]; then v=1.12.11; g=$GEN_AFTER; else v=1.12.10; g=$GEN_BEFORE; fi ;;
+  partial) if [ "$os" = "linux" ]; then v=1.12.11; else v=1.12.10; fi; g=$GEN_AFTER ;;
+  stale)   v=1.12.11; g=$GEN_BEFORE ;;
+  *)       v=1.12.10; g=$GEN_AFTER ;;
 esac
-printf '{\n  "product": "eon",\n  "os": "%s",\n  "version": "%s",\n  "tag": "eon-desktop-v%s"\n}\n' "$os" "$v" "$v"
+printf '{\n  "product": "eon",\n  "os": "%s",\n  "version": "%s",\n  "tag": "eon-desktop-v%s",\n  "generated": "%s"\n}\n' "$os" "$v" "$v" "$g"
 STUB
 chmod +x "$tmp/bin/curl"
 
@@ -48,8 +55,9 @@ run_case() {
   local name=$1 feedcase=$2 want_exit=$3 want_rebuild=$4
   : > "$count"
   out=$(PATH="$tmp/bin:$PATH" COUNT_FILE="$count" FEED_CASE="$feedcase" \
+        GEN_BEFORE=2026-12-09T08:00:00.000Z GEN_AFTER=2026-12-09T09:20:00.000Z \
         FEED_BASE=https://feed.invalid ATTEMPTS_PER_ROUND=2 SLEEP_SECONDS=0 ROUNDS=2 \
-        bash "$script" 1.12.11 linux linux-deb 2>&1)
+        bash "$script" 1.12.11 2026-12-09T09:07:35Z linux linux-deb 2>&1)
   code=$?
   asked=$(printf '%s\n' "$out" | grep -c '^asked the feed to rebuild' || true)
   ok=1
@@ -62,6 +70,7 @@ run_case() {
   else
     printf '%s' "$out" | grep -q '^the routes offer 1.12.11 for: linux linux-deb' || { echo "  the success does not say which routes offer it"; ok=0; }
   fi
+  last_out=$out
   if [ "$ok" = "1" ]; then echo "ok   $name"; else echo "FAIL $name"; printf '%s\n' "$out" | sed 's/^/     /' | tail -12; fails=$((fails+1)); fi
 }
 
@@ -69,6 +78,12 @@ run_case "a feed already offering the version is taken at once"      offered 0 0
 run_case "a feed that never offers it fails, and says why"           never   1 1
 run_case "a feed that lands after the rebuild request succeeds"      flip    0 1
 run_case "a feed that lands on one route only is not a landing"      partial 1 1
+run_case "a generation older than the release does not pass"         stale   1 1
+if printf '%s' "$last_out" | grep -q '^generation waited for: one at or after 2026-12-09T09:07:35Z'; then
+  echo "ok   the stale-generation failure names the generation it waited for"
+else
+  echo "FAIL the stale-generation failure does not name the generation it waited for"; fails=$((fails+1))
+fi
 
 if [ "$fails" -gt 0 ]; then echo "wait-for-route: $fails control(s) failed"; exit 1; fi
-echo "wait-for-route: 4 controls pass"
+echo "wait-for-route: 6 controls pass"

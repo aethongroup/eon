@@ -11,13 +11,20 @@
 # Every failure line names what was read, per route, and whether a rebuild was requested, when and with
 # what outcome - so the next person reads one block instead of going looking in the wrong place.
 #
-# Usage: bash tools/release/wait-for-route.sh <version> <os> [os...]
+# The version string is not the whole question. On 9 Dec 2026 this script waited ten minutes for a feed
+# that regenerates on a fifteen minute clock, so it was guaranteed to fail - and a check that cannot
+# pass teaches everyone to ignore red. What it waits for now is a GENERATION: the feed's own `generated`
+# timestamp has to be at or after the release's publish time, so a red means the feed really did not pick
+# the release up, not that we were impatient.
+#
+# Usage: bash tools/release/wait-for-route.sh <version> <published-at> <os> [os...]
 #   FEED_BASE=https://datum-dl.pages.dev  ATTEMPTS_PER_ROUND=15  SLEEP_SECONDS=20  ROUNDS=2
 set -uo pipefail
 
-VERSION=${1:?usage: wait-for-route.sh <version> <os> [os...]}
-shift
-[ $# -gt 0 ] || { echo "usage: wait-for-route.sh <version> <os> [os...]"; exit 2; }
+VERSION=${1:?usage: wait-for-route.sh <version> <published-at> <os> [os...]}
+PUBLISHED=${2:?usage: wait-for-route.sh <version> <published-at> <os> [os...]}
+shift 2
+[ $# -gt 0 ] || { echo "usage: wait-for-route.sh <version> <published-at> <os> [os...]"; exit 2; }
 ROUTES=("$@")
 # No default host. A check that defaults to the live feed measures production when someone meant a
 # staging one, and says nothing about it; naming the feed is the caller's job.
@@ -32,14 +39,31 @@ rebuild_outcome=""
 rebuild_at="never"
 
 declare -A last
+newest_gen=""
+# Epoch seconds for an ISO-8601 instant. The feed writes milliseconds and the release feed does not, so
+# compare the instants rather than the strings.
+epoch() { date -u -d "$1" +%s 2>/dev/null || echo 0; }
 all_offer() {
-  local os feed ok=1
+  local os feed ok=1 gen
   for os in "${ROUTES[@]}"; do
     # ?refresh=1 is the feed's own cache-buster: the edge cache is 5 minutes, so a correct upload can
     # read stale for a few minutes and that must not be reported as a broken build.
     feed=$(curl -s --max-time 20 "$BASE/version/eon/$os?refresh=1")
     last[$os]=$feed
     printf '%s\n' "$feed" | grep -q "\"version\": \"$VERSION\"" || ok=0
+    gen=$(printf '%s\n' "$feed" | sed -n 's/.*"generated": *"\([^"]*\)".*/\1/p' | head -1)
+    if [ -n "$gen" ] && [ "$(epoch "$gen")" -gt "$(epoch "${newest_gen:-1970-01-01T00:00:00Z}")" ]; then
+      newest_gen=$gen
+    fi
+    if [ -z "$gen" ]; then
+      echo "$os: the feed carries no generated timestamp, so there is no generation to wait for"
+      ok=0
+    elif [ "$(epoch "$gen")" -lt "$(epoch "$PUBLISHED")" ]; then
+      # The version string matching is not the landing: this body was generated before the release
+      # existed, so it is describing some other build.
+      echo "$os: offers $VERSION but the feed was generated at $gen, before this release was published at $PUBLISHED"
+      ok=0
+    fi
   done
   [ "$ok" = "1" ]
 }
@@ -49,6 +73,7 @@ for round in $(seq 1 "$ROUNDS"); do
     if all_offer; then
       for os in "${ROUTES[@]}"; do printf -- '--- %s\n%s\n' "$os" "${last[$os]}"; done
       echo "the routes offer $VERSION for: ${ROUTES[*]}"
+      echo "feed generation: ${newest_gen:-unknown}, at or after the release's publish time $PUBLISHED"
       if [ -n "$rebuild_outcome" ]; then
         echo "feed rebuild was requested first: $rebuild_outcome at $rebuild_at"
       fi
@@ -74,6 +99,8 @@ done
 
 for os in "${ROUTES[@]}"; do printf -- '--- %s (last read)\n%s\n' "$os" "${last[$os]:-}"; done
 echo "the routes still do not offer $VERSION for: ${ROUTES[*]}"
+echo "generation waited for: one at or after $PUBLISHED (this release's publish time)"
+echo "newest generation seen: ${newest_gen:-none readable}"
 echo "feed rebuild: ${rebuild_outcome:-none} at $rebuild_at"
 echo "a rebuild that could not be requested or that has not landed yet is a lag, not a broken build:"
 echo "the artifacts above are uploaded and the release names them; the feed is behind them."

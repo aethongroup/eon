@@ -122,7 +122,8 @@ jobs:
           # polling this asks the feed to rebuild itself - idempotent, never fails the build, and the
           # rebuild this build caused rather than one that may be two hours away. The 5 minute edge cache
           # is why the helper asks with ?refresh=1.
-          bash tools/release/wait-for-route.sh "$VERSION" windows
+          PUBLISHED=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json publishedAt -q .publishedAt)
+          bash tools/release/wait-for-route.sh "$VERSION" "$PUBLISHED" windows
 
   linux:
     if: ${{ inputs.platform == 'both' || inputs.platform == 'linux' }}
@@ -221,7 +222,8 @@ jobs:
           VERSION=$(node -p "require('./desktop/package.json').version")
           # Same helper as windows and mac: poll, ask the feed to rebuild if the first round does not
           # land, poll again, and name the rebuild and what it last read if it still does not land.
-          bash tools/release/wait-for-route.sh "$VERSION" linux linux-deb
+          PUBLISHED=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json publishedAt -q .publishedAt)
+          bash tools/release/wait-for-route.sh "$VERSION" "$PUBLISHED" linux linux-deb
 
   macos:
     if: ${{ inputs.platform == 'both' || inputs.platform == 'mac' }}
@@ -336,4 +338,5 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
-          bash tools/release/wait-for-route.sh "$VERSION" mac mac-intel
+          PUBLISHED=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json publishedAt -q .publishedAt)
+          bash tools/release/wait-for-route.sh "$VERSION" "$PUBLISHED" mac mac-intel
