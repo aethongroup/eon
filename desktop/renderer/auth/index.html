@@ -117,15 +117,9 @@ window.__OAUTH_GOT = (function () {
     if (/^\/auth(\/|\?|$)/.test(n)) return "/";
     return n;
   }
-  /* The origin table and the PKCE helpers are one file. Try this site's own copy first, then
-     the canonical one on datumhq, so a product that has not copied the file yet still works. */
-  function fromOwn(res) {
-    var s = document.createElement("script");
-    s.src = "/datum-oauth.v1.js";
-    s.onload = function () { window.DATUM_OAUTH ? res(window.DATUM_OAUTH) : fromCanon(res); };
-    s.onerror = function () { fromCanon(res); };
-    document.head.appendChild(s);
-  }
+  /* The origin table and the PKCE helpers are one file, and that file lives on datumhq. There is
+     deliberately no own-first branch: a copy on this origin is how EON shipped a stale handler and
+     won over the canonical one, so a stale file can never win again. */
   function fromCanon(res) {
     var s = document.createElement("script");
     s.src = "https://datumhq.pages.dev/datum-oauth.v1.js";
@@ -135,7 +129,7 @@ window.__OAUTH_GOT = (function () {
   }
   function withLib() {
     if (window.DATUM_OAUTH) return Promise.resolve(window.DATUM_OAUTH);
-    return new Promise(fromOwn);
+    return new Promise(fromCanon);
   }
   var got = window.__OAUTH_GOT || {};
   withLib().then(function (D) {
