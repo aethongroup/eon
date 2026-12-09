@@ -173,6 +173,38 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         goFullscreen();
+        mark("onResume");
+        probeAfterResume();
+    }
+
+    /* Coming back from the background is its own path, and the gate exercises it: HOME, then start
+       again. The page answers for itself - what it thinks its visibility is, whether the cover is still
+       up, and whether the app has reported its first paint - and if the app is not painted the cover
+       goes back up rather than leaving a half-drawn screen. The cover is the page's own node, so the
+       page is what puts it back: EONOpen.recover() is the hook, and the wrapper only asks for it.
+
+       The wrapper's line carries its own prefix, wrapper-after resume, and up= as its own field. Until
+       1.12.9 this line began with "after resume", the same words the page uses in eon-open.js, and only
+       the js- that mark() adds stood between the two: a wrapper line saying vis=visible would have read
+       as the page answering. Two lines that differ by one prefix are not two answers. */
+    private void probeAfterResume() {
+        try {
+            getBridge().getWebView().evaluateJavascript(
+                "(function(){try{"
+                + "var vis=(document.visibilityState||'unknown');"
+                + "var cover=document.getElementById('eon-open')||document.querySelector('.eon-open');"
+                + "var up=!!(window.__eonAppUpAt);"
+                + "var showing=!!cover&&cover.style.display!=='none'&&!cover.classList.contains('gone');"
+                + "var line='wrapper-after resume up='+(up?'1':'0')"
+                + "  +' vis='+vis+' hidden='+(up?'false':'true')"
+                + "  +' cover='+(showing?'up':'gone')+' painted='+(up?'1':'0');"
+                + "if(window.eonAndroid&&eonAndroid.log)eonAndroid.log(line);"
+                + "if(!up&&window.EONOpen&&typeof EONOpen.recover==='function')EONOpen.recover();"
+                + "}catch(e){if(window.eonAndroid&&eonAndroid.log)eonAndroid.log('wrapper-after resume up=0 vis=unknown hidden=true error='+e);}})()",
+                null);
+        } catch (Throwable t) {
+            mark("no-resume-probe");
+        }
     }
     /* A permission dialog, the notification shade or the keyboard can bring the bars back: re-hide on focus. */
     @Override
@@ -272,6 +304,12 @@ public class MainActivity extends BridgeActivity {
             public void openSettings() { open("notif"); }
             @JavascriptInterface
             public void mark(final String name) { MainActivity.mark("js-" + name); }
+            /* The wrapper's own diagnostic lines, printed verbatim. Nothing in the page calls this: the
+               page reports through mark(), which prefixes js-, and that prefix is what keeps the two
+               apart. Kept separate from mark() on purpose, so a wrapper line can never borrow the
+               page's identity. */
+            @JavascriptInterface
+            public void log(final String text) { Log.i("EONSTART", String.valueOf(text)); }
             /* What is in front, in the same key=value shape as the page's resume line, so a gate can parse it
                and fail on it instead of photographing whatever is on screen. mCurrentFocus itself is not
                readable by an ordinary app on modern Android, so this reports the honest equivalent: the
