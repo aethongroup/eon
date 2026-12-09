@@ -1,20 +1,13 @@
 {
   "version": 1,
-  "include": ["/*"],
-  "exclude": [
-    "/film-a-360.mp4",
-    "/film-a-512.mp4",
-    "/film-b-360.mp4",
-    "/film-b-512.mp4",
-    "/*.png",
-    "/*.svg",
-    "/*.ico",
-    "/*.webmanifest",
-    "/*.css",
-    "/*.js",
-    "/*.mp4",
-    "/*.woff2",
-    "/*.txt",
-    "/i18n/*"
-  ]
+  "include": [
+    "/",
+    "/index.html",
+    "/auth",
+    "/auth/",
+    "/auth/index.html",
+    "/404.html",
+    "/api/*"
+  ],
+  "exclude": []
 }
