@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+/* The i18n gate: what the app asks for, against what the Arabic pack carries.
+ *
+ * A missing translation used to be invisible. The lookup falls back to the English key, so an Arabic
+ * screen with one English sentence in it looks like a design choice rather than a hole, and nothing
+ * compared the two sides. This does the comparison, from an extraction of the call sites rather than a
+ * search for English text: L(), T() and the state pill lookup, plus the two data tables whose strings
+ * are pack keys (the permission rows and the six starter genomes).
+ *
+ *   node tools/check-i18n-gate.mjs           # fail on a hole, print the mirror
+ *   node tools/check-i18n-gate.mjs --json
+ *
+ * Fails (exit 1) when:
+ *   a key a call site asks for is absent from the Arabic pack
+ *   the Arabic pack carries the English key as its own value, for a key that is prose
+ *   a language file has no provenance line, or a provenance line has no language file
+ *   a language file is missing a key another language file carries
+ * Reports, and does not fail, when:
+ *   the Arabic pack carries a key no call site and no data table asks for (the dead set, kept countable)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = process.env.EON_ROOT || path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const pub = path.join(root, 'web/public');
+const dir = path.join(pub, 'i18n');
+const asJson = process.argv.includes('--json');
+
+const load = (file, name) => { const w = {}; new Function('window', fs.readFileSync(file, 'utf8'))(w); return w[name]; };
+const packs = {};
+const codes = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'index.js' && f !== 'provenance.js').map(f => f.slice(0, -3)).sort();
+for (const c of codes) packs[c] = load(path.join(dir, c + '.js'), 'EONTR')[c] || {};
+const prov = load(path.join(dir, 'provenance.js'), 'EONPROV') || {};
+
+/* ---------- what the app asks for ---------- */
+const appFiles = fs.readdirSync(pub).filter(f => f.endsWith('.js') && !fs.statSync(path.join(pub, f)).isDirectory());
+const read = f => fs.readFileSync(path.join(pub, f), 'utf8');
+const appSrc = appFiles.map(f => ({ f, s: read(f) })).filter(x => !['sw.js'].includes(x.f));
+
+/* a JS single-quoted literal, escapes honoured */
+function litAt(s, i) {
+  if (s[i] !== "'") return null;
+  let j = i + 1, out = '';
+  while (j < s.length) {
+    const c = s[j];
+    if (c === '\\') { out += s[j + 1] === "'" ? "'" : s[j + 1] === '\\' ? '\\' : s[j + 1]; j += 2; continue; }
+    if (c === "'") return { value: out, end: j + 1 };
+    out += c; j++;
+  }
+  return null;
+}
+const asked = new Map();   // key -> where it was asked
+for (const { f, s } of appSrc) {
+  for (const m of s.matchAll(/(^|[^A-Za-z0-9_$.])(L|T|stT)\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const lit = litAt(s, open + 1);
+    if (lit) { if (!asked.has(lit.value)) asked.set(lit.value, f + ' ' + m[2] + '()'); }
+  }
+}
+
+/* the two data tables whose strings are pack keys, extracted by block so a literal anywhere in them counts */
+const DATA_TABLES = ['XD', 'STARTERS'];
+for (const { f, s } of appSrc) {
+  for (const name of DATA_TABLES) {
+    const start = s.indexOf('var ' + name + '=');
+    if (start < 0) continue;
+    const end = s.indexOf('\n];', start);
+    if (end < 0) continue;
+    const block = s.slice(start, end);
+    for (let i = 0; i < block.length; i++) {
+      const lit = litAt(block, i);
+      if (!lit) continue;
+      const v = lit.value;
+      if (/[A-Za-z]/.test(v) && !asked.has(v)) asked.set(v, f + ' data');
+      i = lit.end - 1;
+    }
+  }
+}
+
+/* ---------- the comparison ---------- */
+const ar = packs.ar || {};
+const arKeys = Object.keys(ar);
+const failures = [];
+const holes = [...asked.keys()].filter(k => !(k in ar));
+if (holes.length) failures.push({ check: 'missing-from-arabic', count: holes.length, keys: holes.slice(0, 20) });
+
+/* a prose key whose Arabic value is still the English key: a hole that looks filled */
+const SAME_OK = new Set(['EON AI', 'EONP', 'EONP/1.0 tasks and results', 'build', 'online', 'LIVE', 'ON', 'OFF', 'OK', 'IDLE']);
+const english = arKeys.filter(k => ar[k] === k && /[A-Za-z]/.test(k) && !SAME_OK.has(k));
+if (english.length) failures.push({ check: 'arabic-value-is-english', count: english.length, keys: english.slice(0, 20) });
+
+/* the declaration and the files must match each other */
+const declared = new Set(Object.keys(prov));
+const undeclared = codes.filter(c => !declared.has(c));
+const phantom = [...declared].filter(c => c !== 'en' && !codes.includes(c));
+if (undeclared.length) failures.push({ check: 'language-without-provenance', count: undeclared.length, keys: undeclared });
+if (phantom.length) failures.push({ check: 'provenance-without-language', count: phantom.length, keys: phantom });
+const badMode = Object.entries(prov).filter(([c, p]) => !['source', 'hand-written', 'machine-assisted'].includes(p.mode)).map(([c]) => c);
+if (badMode.length) failures.push({ check: 'provenance-mode-unknown', count: badMode.length, keys: badMode });
+if (prov.ar && prov.ar.mode !== 'hand-written') failures.push({ check: 'arabic-not-declared-hand-written', count: 1, keys: ['ar=' + (prov.ar.mode || 'none')] });
+
+/* every language carries the same keys, so no language silently falls back */
+const ref = new Set(arKeys);
+const short = codes.filter(c => c !== 'ar').map(c => ({ c, missing: [...ref].filter(k => !(k in packs[c])).length })).filter(x => x.missing);
+if (short.length) failures.push({ check: 'language-missing-keys', count: short.length, keys: short.slice(0, 10).map(x => `${x.c}:${x.missing}`) });
+
+/* the mirror: pack keys nothing asks for */
+const askedLower = new Set([...asked.keys()].map(k => k.toLowerCase().replace(/\s+/g, ' ')));
+const allSrcLower = appSrc.map(x => x.s.toLowerCase()).join('\n');
+const unused = arKeys.filter(k => {
+  const n = k.toLowerCase().replace(/\s+/g, ' ');
+  return !askedLower.has(n) && !allSrcLower.includes(n);
+});
+
+const report = {
+  asked: asked.size, arabicKeys: arKeys.length, languages: codes.length,
+  declared: declared.size, unused: unused.length, failures,
+};
+const quiet = process.argv.includes('--self-test');
+if (quiet) { /* the control below prints its own lines */ }
+else if (asJson) { console.log(JSON.stringify({ ...report, unusedKeys: unused }, null, 1)); }
+else {
+  console.log(`asked by call sites: ${report.asked}   arabic keys: ${report.arabicKeys}   languages: ${report.languages}   declared: ${report.declared}`);
+  if (unused.length) console.log(`\nmirror: ${unused.length} key(s) in the arabic pack that no call site and no data table asks for`);
+  for (const u of unused.slice(0, 12)) console.log('   ? ' + u);
+  if (failures.length) {
+    console.log('');
+    for (const f of failures) console.log(`FAIL ${f.check} (${f.count}): ${f.keys.join(' | ')}`);
+  }
+}
+/* The control. A gate that has never been seen to fail is a regex with a green light, so this builds a
+   copy of the tree, breaks it four ways, and requires the gate to catch each break through the real
+   code path (a child process over the copy), then requires the untouched copy to pass. */
+if (process.argv.includes('--self-test')) {
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'i18n-gate-'));
+  const copy = path.join(tmp, 'web/public');
+  fs.mkdirSync(path.join(copy, 'i18n'), { recursive: true });
+  for (const f of fs.readdirSync(pub)) if (f.endsWith('.js')) fs.copyFileSync(path.join(pub, f), path.join(copy, f));
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.js')) fs.copyFileSync(path.join(dir, f), path.join(copy, 'i18n', f));
+  const self = fileURLToPath(import.meta.url);
+  const run = () => spawnSync(process.execPath, [self], { env: { ...process.env, EON_ROOT: tmp }, encoding: 'utf8' });
+  const results = [];
+  const ok = run(); results.push(['untouched copy passes', ok.status === 0, ok.stdout.split('\n').filter(l => l.startsWith('FAIL')).slice(0, 1).join('')]);
+  const arFile = path.join(copy, 'i18n/ar.js');
+  const pristine = fs.readFileSync(arFile, 'utf8');
+  const askedKey = [...asked.keys()].find(k => k.length > 6 && !k.includes('"'));
+  fs.writeFileSync(arFile, pristine.replace(new RegExp('"' + askedKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '": "[^"]*", '), ''));
+  const miss = run(); results.push(['a removed key fails the gate', miss.status === 1 && miss.stdout.includes('missing-from-arabic'), '']);
+  fs.writeFileSync(arFile, pristine.replace(new RegExp('("' + askedKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '": )"[^"]*"'), '$1"' + askedKey.replace(/"/g, '\\"') + '"'));
+  const eng = run(); results.push(['an english value fails the gate', eng.status === 1 && eng.stdout.includes('arabic-value-is-english'), '']);
+  fs.writeFileSync(arFile, pristine);
+  const provFile = path.join(copy, 'i18n/provenance.js');
+  const provPristine = fs.readFileSync(provFile, 'utf8');
+  fs.writeFileSync(provFile, provPristine.replace(/"ar": \{"mode": "hand-written"\}/, '"ar": {"mode": "machine-assisted"}'));
+  const mode = run(); results.push(['arabic declared machine fails the gate', mode.status === 1 && mode.stdout.includes('arabic-not-declared-hand-written'), '']);
+  fs.writeFileSync(provFile, provPristine);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  let bad = 0;
+  for (const [name, pass, extra] of results) { console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${extra ? ' :: ' + extra : ''}`); if (!pass) bad++; }
+  process.exit(bad ? 1 : 0);
+}
+
+if (failures.length) process.exit(1);

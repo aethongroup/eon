@@ -45,7 +45,7 @@ try { baseline = JSON.parse(readFileSync(new URL('./i18n-script-baseline.json', 
 catch (e) { console.error('baseline unreadable: ' + e.message); process.exit(1); }
 const known = new Set(baseline), fails = [];
 let files = 0, faults = 0, fresh = 0;
-for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.js').sort()) {
+for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.js' && n !== 'provenance.js').sort()) {
   const raw = readFileSync(new URL(f, dir), 'utf8'), m = raw.match(/\]=/);
   if (!m) { fails.push(`${f}: not a dictionary assignment`); continue; }
   let dict;

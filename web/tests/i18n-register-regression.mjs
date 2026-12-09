@@ -93,7 +93,7 @@ assert.ok(du >= 40, `German addresses the reader informally (found ${du} values 
 
 // Every locale file bootstraps window.EONTR itself, so the first locale loaded in a
 // session (whichever it is) cannot throw "Cannot set properties of undefined".
-const files = fs.readdirSync(new URL('../public/i18n/', import.meta.url)).filter(f => f.endsWith('.js') && f !== 'index.js');
+const files = fs.readdirSync(new URL('../public/i18n/', import.meta.url)).filter(f => f.endsWith('.js') && f !== 'index.js' && f !== 'provenance.js');
 const noBoot = files.filter(f => !fs.readFileSync(new URL(`../public/i18n/${f}`, import.meta.url), 'utf8').startsWith('window.EONTR=window.EONTR||{};'));
 assert.deepEqual(noBoot, [], 'every locale file bootstraps window.EONTR first: ' + noBoot.join(', '));
 

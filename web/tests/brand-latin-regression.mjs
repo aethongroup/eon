@@ -7,7 +7,7 @@ const dir = new URL('../public/i18n/', import.meta.url);
 const NAMES = ['EON', 'DATUM', 'CORTEX', 'ORION', 'PRISM', 'FORGE', 'LUCID', 'SENTRIX', 'REDLINE'];
 const fails = [];
 let files = 0, keys = 0;
-for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.js').sort()) {
+for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.js' && n !== 'provenance.js').sort()) {
   const raw = readFileSync(new URL(f, dir), 'utf8');
   const m = raw.match(/\]=/);
   if (!m) { fails.push(`${f}: not a dictionary assignment`); continue; }
@@ -30,7 +30,7 @@ for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.j
    The old name is banned outright; a non-Cyrillic language carrying a run of Cyrillic is that junk. */
 const CYRILLIC_LANGS = new Set(['ru', 'uk', 'bg', 'be', 'mk', 'sr', 'kk', 'ky', 'tg', 'mn', 'az', 'uz', 'bs', 'tg']);
 let oldName = 0, junk = 0;
-for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.js').sort()) {
+for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.js' && n !== 'provenance.js').sort()) {
   const raw = readFileSync(new URL(f, dir), 'utf8');
   const m = raw.match(/\]=/);
   if (!m) continue;

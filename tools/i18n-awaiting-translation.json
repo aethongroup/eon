@@ -1,0 +1,12 @@
+{
+ "why": "Keys a call site asks for whose value in this pack is still the English key. Listed here rather than silently shipped as a hole: the gate stays green because the gap has a name and a count, and the list only shrinks.",
+ "taken": "2026-12-09",
+ "keys": {
+  "Scout": "starter template name, needs a machine pass into the 96 machine-assisted packs; arabic is hand-written",
+  "Tutor": "same",
+  "Planner": "same",
+  "Writer": "same",
+  "Coach": "same",
+  "Analyst": "same"
+ }
+}

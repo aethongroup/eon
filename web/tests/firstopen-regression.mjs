@@ -33,9 +33,12 @@ ok(!/var FO=[^;]*VER/.test(js), 'first-open key is not built from a version stri
 // 4. the copy the dialog would use is intact and translated (it is the product intro, reused elsewhere)
 ok(js.includes("'by DATUM'"), 'signature carries the parent company DATUM');
 ok(!/L\('by DATUM'/.test(js), 'the lockup is never routed through translation');
-ok(js.includes("L('Begin','ابدأ')"), 'intro copy still has Arabic and English');
+/* the intro copy reads its Arabic from the pack now, so the assertion follows it there */
+const arW = { EONTR: {} };
+new Function('window', readFileSync(path.join(pub, 'i18n', 'ar.js'), 'utf8'))(arW);
+ok(js.includes("L('Begin')") && arW.EONTR.ar['Begin'] === 'ابدأ', 'intro copy is asked in the bundle and answered in Arabic by the pack');
 const i18nDir = path.join(pub, 'i18n');
-const files = readdirSync(i18nDir).filter(f => f.endsWith('.js') && f !== 'index.js');
+const files = readdirSync(i18nDir).filter(f => f.endsWith('.js') && f !== 'index.js' && f !== 'provenance.js');
 assert.ok(files.length >= 97, 'expected 97 translated language files');
 ok(files.every(f => readFileSync(path.join(i18nDir, f), 'utf8').includes('"Begin":')), 'every language has "Begin"');
 n++;

@@ -31,3 +31,19 @@ jobs:
         run: python3 tools/ci/lint-defaulted-inputs.py --prove
       - name: No fallback turns a missing input into a plausible one
         run: python3 tools/ci/lint-defaulted-inputs.py
+
+  i18n-gate:
+    # Arabic reads its pack now, so a key a call site asks for and the pack lacks paints English inside an
+    # Arabic sentence and nothing notices. This compares the two sides from an extraction of the call sites,
+    # and the step before it breaks a copy of the tree four ways to prove the comparison still fails.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The gate still catches a planted hole
+        run: node tools/check-i18n-gate.mjs --self-test
+      - name: No key a call site asks for is missing from the Arabic pack
+        run: node tools/check-i18n-gate.mjs

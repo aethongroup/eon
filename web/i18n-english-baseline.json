@@ -1,1 +1,770 @@
-{}
+{
+ "af": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "am": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "as": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "az": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "be": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "bg": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "bn": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "bs": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ca": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "cs": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "cy": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "da": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "de": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "dv": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "el": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "eo": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "es": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "et": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "eu": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "fa": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "fi": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "fil": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "fr": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ga": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "gl": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "gu": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ha": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "he": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "hi": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "hr": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "hu": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "hy": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "id": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ig": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "is": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "it": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ja": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "jv": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ka": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "kk": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "km": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "kn": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ko": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ku": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ky": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "la": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "lb": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "lo": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "lt": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "lv": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "mg": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "mk": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ml": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "mn": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "mr": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ms": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "mt": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "my": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ne": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "nl": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "no": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "pa": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "pl": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ps": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "pt": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ro": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ru": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "rw": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sd": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "si": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sk": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sl": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sn": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "so": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sq": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sr": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "su": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sv": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "sw": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ta": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "te": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "tg": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "th": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "tk": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "tr": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ug": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "uk": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "ur": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "uz": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "vi": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "xh": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "yi": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "yo": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "zh": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "zh-TW": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ],
+ "zu": [
+  "Analyst",
+  "Coach",
+  "Planner",
+  "Scout",
+  "Tutor",
+  "Writer"
+ ]
+}

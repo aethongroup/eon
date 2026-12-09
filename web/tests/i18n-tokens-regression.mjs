@@ -18,7 +18,7 @@ const MB = path.join(ROOT, 'i18n-missing-keys-baseline.json');
 const missingBase = fs.existsSync(MB) ? JSON.parse(fs.readFileSync(MB, 'utf8')) : {};
 let n = 0; const bad = [], gaps = [], dead = [];
 for (const f of fs.readdirSync(D)) {
-  if (!f.endsWith('.js') || f === 'index.js') continue; const c = f.slice(0, -3); const d = load(c);
+  if (!f.endsWith('.js') || f === 'index.js' || f === 'provenance.js') continue; const c = f.slice(0, -3); const d = load(c);
   const miss = keys.filter(k => !(k in d));
   const known = new Set(missingBase[c] || []);
   const fresh = miss.filter(k => !known.has(k));
@@ -30,7 +30,7 @@ for (const f of fs.readdirSync(D)) {
 }
 const PROTO = /API|JSON|HTTPS|Ed25519|P-256/g; const glue = [];
 for (const f of fs.readdirSync(D)) {
-  if (!f.endsWith('.js') || f === 'index.js') continue; const c = f.slice(0, -3); const d = load(c);
+  if (!f.endsWith('.js') || f === 'index.js' || f === 'provenance.js') continue; const c = f.slice(0, -3); const d = load(c);
   for (const v of Object.values(d)) for (const m of v.matchAll(PROTO)) {
     const b = v[m.index - 1] || ' ', a = v[m.index + m[0].length] || ' ';
     if (/[a-z]/.test(b) || /[a-z]/.test(a)) glue.push(c + ' | ' + m[0] + ' | ' + v.slice(Math.max(0, m.index - 15), m.index + m[0].length + 15));
@@ -43,7 +43,7 @@ assert.equal(dead.length, 0, 'no pack carries a key the app does not ask for: ' 
    script has to be in it, or a new string can ship with no pack entry and no failure. */
 {
   const appSrc = fs.readdirSync(path.join(D, '..')).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(D, '..', f), 'utf8')).join('\n');
-  const lits = new Set(); const re = /\b(?:L|MT)\(\s*'((?:[^'\\]|\\.)*)'\s*,/g; let m;
+  const lits = new Set(); const re = /\b(?:L|T|stT)\(\s*'((?:[^'\\]|\\.)*)'\s*\)/g; let m;
   while ((m = re.exec(appSrc))) lits.add(m[1].replace(/\\'/g, "'"));
   const absent = [...lits].filter(k => !ASKED.has(k));
   assert.equal(absent.length, 0, 'every string the app asks for is in i18n-asked-keys.json: ' + absent.slice(0, 5).join(' ; '));

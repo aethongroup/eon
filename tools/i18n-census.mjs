@@ -19,10 +19,12 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = path.join(root, 'web/public/i18n');
 const baseline = JSON.parse(fs.readFileSync(path.join(root, 'web/i18n-english-baseline.json'), 'utf8'));
-const HAND_WRITTEN = new Set(['ar']);
+/* the declaration is the source of truth for how a file was produced, not a list kept here */
+const PROV = (() => { const w = {}; new Function('window', fs.readFileSync(path.join(dir, 'provenance.js'), 'utf8'))(w); return w.EONPROV || {}; })();
+const HAND_WRITTEN = new Set(Object.keys(PROV).filter(c => PROV[c].mode === 'hand-written'));
 const verbose = process.argv.includes('--locales');
 
-const codes = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'index.js').map(f => f.slice(0, -3)).sort();
+const codes = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'index.js' && f !== 'provenance.js').map(f => f.slice(0, -3)).sort();
 const load = c => { const w = { EONTR: {} }; new Function('window', fs.readFileSync(path.join(dir, c + '.js'), 'utf8'))(w); return w.EONTR[c] || {}; };
 const dicts = {}; for (const c of codes) dicts[c] = load(c);
 

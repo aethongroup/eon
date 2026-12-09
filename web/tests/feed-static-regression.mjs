@@ -38,7 +38,7 @@ for (const k of Object.keys(DL)) {
 /* the client paths in this tree */
 const mainjs = fs.readFileSync(new URL('../../desktop/main.js', import.meta.url), 'utf8');
 const getjs = fs.readFileSync(new URL('../functions/get.js', import.meta.url), 'utf8');
-ok(mainjs.includes("'https://datum-dl.pages.dev/version/eon/' + osKey()"), 'the desktop updater asks the static feed');
+ok(mainjs.includes("'https://datum-dl.pages.dev/version/eon/'") && /EON_FEED\s*\+\s*osKey\(\)/.test(mainjs), 'the desktop updater asks the static feed');
 ok(getjs.includes("'https://datum-dl.pages.dev/latest/eon/'"), 'the download redirect points at the static feed');
 for (const [name, src] of [['desktop/main.js', mainjs], ['web/functions/get.js', getjs]]) {
   ok(!src.includes('aethon-dl.aethongroup.workers.dev'), `${name} keeps the Worker host out of the client path`);
