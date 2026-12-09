@@ -47,3 +47,21 @@ jobs:
         run: node tools/check-i18n-gate.mjs --self-test
       - name: No key a call site asks for is missing from the Arabic pack
         run: node tools/check-i18n-gate.mjs
+  brand-latin:
+    # Product names stay Latin in every language, and the pack values around them stay clean. This check
+    # existed and sat red: af.js failed on twenty correct Afrikaans sentences because {0} - the app's own
+    # argument marker, filled by AT() in eon.js and present sixty times in every pack - was in its junk
+    # list. Nothing ran it, so nothing said so. It has controls now, and this job is the thing that runs
+    # it: eight of them, including an Afrikaans sentence with real markers that must pass and the Latin
+    # word "undefined" inside an Arabic sentence that must fail.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The check still catches a planted fault, and still passes a correct sentence
+        run: node web/tests/brand-latin-regression.mjs --selftest
+      - name: Every pack keeps its product names Latin and carries no junk token
+        run: node web/tests/brand-latin-regression.mjs
