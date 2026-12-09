@@ -1,10 +1,10 @@
 {
- "_note": "Arabic only. This metric counts Latin words visible in a non-Latin language, which is what an untranslated string looks like in Arabic. It cannot measure French, because every French word is a Latin word and would be counted as a leftover; French coverage is measured by tools/i18n-census.mjs instead. The previous fr block here was byte-identical to ar, which is how the broken instrument showed itself.",
- "ar": {
-  "#/": 4,
-  "#/entities": 1,
-  "#/new": 1,
-  "#/net": 1,
-  "#/about": 4
- }
+  "_note": "Arabic only. This metric counts Latin words visible in a non-Latin language, which is what an untranslated string looks like in Arabic. It cannot measure French, because every French word is a Latin word and would be counted as a leftover; French coverage is measured by tools/i18n-census.mjs instead. The previous fr block here was byte-identical to ar, which is how the broken instrument showed itself.",
+  "ar": {
+    "#/": 3,
+    "#/entities": 1,
+    "#/new": 1,
+    "#/net": 1,
+    "#/about": 4
+  }
 }

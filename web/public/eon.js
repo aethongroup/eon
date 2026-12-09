@@ -749,10 +749,15 @@ function instBind(){
   syncInstall();
 }
 
+/* The eleven layer names are shown in capitals, but since 1.12.11 the packs carry one key per word (Genesis, not
+   GENESIS and Genesis). Looking the capitals up exactly found nothing, so the About page showed GENESIS, MEMORY,
+   NETWORK, EVOLUTION and GOVERNANCE in English in every language. Try the key as written, then the same word in
+   its one-key form, and put the capitals back on the translation. */
+function layerT(k){var v=T(k);if(v!==k&&v!==fb(k))return v;var c=k.charAt(0)+k.slice(1).toLowerCase();var w=T(c);if(w===c||w===fb(c))return v;try{return w.toLocaleUpperCase(lang)}catch(e){return w.toUpperCase()}}
 function vAbout(){
   var layers=[['EXPERIENCE','dashboard, chat, network map','live'],['IDENTITY','Ed25519 keys, signed messages','live'],['GENESIS','genome, validation, lineage','live'],['COGNITION','free AI chain, bounded','live'],['MEMORY','4 types, export and delete','live'],['RUNTIME','per-entity limits, pause, quarantine','partial'],['NETWORK','EONP/1.0 tasks and results','live'],['EVOLUTION','proposals, tests, rollback','live'],['GOVERNANCE','permissions, audit, human approval','live'],['RELATIONSHIPS','account-scoped entity links and requests','live'],['FEDERATION','signed cross-server connection requests','partial']];
   return '<h1>'+L('What is v0')+'</h1><div class="card"><div class="sm"><b>EON '+RELEASE+'</b> · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
-  '<div class="card"><h3 aria-level="2">'+T('Eleven layers')+'</h3>'+layers.map(function(l,i){return '<div class="tg"><div><b class="sm">'+((i+1)<10?'0':'')+(i+1)+' '+T(l[0])+'</b><div class="mu sm">'+T(l[1])+'</div></div><span class="pill '+(l[2]==='live'?'s-ACTIVE':'s-PAUSED')+'">'+T(l[2])+'</span></div>'}).join('')+'</div>'+
+  '<div class="card"><h3 aria-level="2">'+T('Eleven layers')+'</h3>'+layers.map(function(l,i){return '<div class="tg"><div><b class="sm">'+((i+1)<10?'0':'')+(i+1)+' '+layerT(l[0])+'</b><div class="mu sm">'+T(l[1])+'</div></div><span class="pill '+(l[2]==='live'?'s-ACTIVE':'s-PAUSED')+'">'+T(l[2])+'</span></div>'}).join('')+'</div>'+
   '<div class="card"><h3 aria-level="2">'+L('Not yet')+'</h3><div class="sm mu">'+L('Full federation remains partial: signed cross-server connection requests are supported, while direct messaging, ownership transfer, reputation scoring, real tool use by entities (all external actions are locked), and multi-user organizations are not yet implemented. The charter separates proven tech from research goals; so does this page: nothing here claims consciousness or real autonomy.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+L('Your data')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.')+'</div></div>'+vPerm()+vBackup()+vInstall()
 }
