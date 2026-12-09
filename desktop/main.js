@@ -110,8 +110,11 @@ const osKey = () => (process.platform === 'win32' ? 'windows' : process.platform
 // no such allowance. EON_UPDATE_FEED still points it somewhere else for a test.
 // The release feed, named once and committed rather than invented at the call site. It stays in this
 // file on purpose: the desktop release gate reads the packaged main.js and fails unless the static feed
-// is named there, which is how the dead workers.dev host was caught. EON_UPDATE_FEED still overrides
-// the whole URL for a test.
+// is named there and the dead workers.dev host is not, and that assertion is what caught the dead host.
+// A separate config file would blind the gate that has already caught a real defect, and a lint's
+// preference does not outrank a check like that - so moving this string means changing the gate with
+// it, and arguing with this reason rather than with whoever added the lint. EON_UPDATE_FEED still
+// overrides the whole URL for a test.
 const EON_FEED = 'https://datum-dl.pages.dev/version/eon/';
 const feedUrl = () => process.env.EON_UPDATE_FEED || EON_FEED + osKey();
 function vcmp(a, b) {
