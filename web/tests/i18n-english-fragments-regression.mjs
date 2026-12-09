@@ -59,6 +59,14 @@ const isExempt = t => {
   return false;
 };
 
+/* A word on the list that is also a real word of the language, so finding it there is not English left behind.
+   Xhosa and Zulu "into" is "thing" (Xhosa "into icinyiwe", Zulu "into isusiwe" for "item deleted"); the English
+   word "into" is the only reason the rule flagged them, and the packs are right. The exemption is per language
+   and per word, so "into" in any other locale is still a finding. */
+const REAL_WORD = { xh: new Set(['into']), zu: new Set(['into']) };
+const isRealWord = (code, word) => !!(REAL_WORD[code] && REAL_WORD[code].has(word));
+/* control: the exemption must not reach another locale or another word */
+if (isRealWord('fr', 'into') || isRealWord('xh', 'the') || !isRealWord('zu', 'into')) { console.error('FAIL the real-word exemption is not scoped to xh and zu "into"'); process.exit(1); }
 const files = readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'index.js' && f !== 'en.js').sort();
 const findings = [];
 for (const f of files) {
@@ -69,7 +77,7 @@ for (const f of files) {
   for (const [key, value] of Object.entries(pack)) {
     if (typeof value !== 'string' || !value) continue;
     const m = value.match(RE);
-    if (m) findings.push({ locale: code, key, value, word: m[1].toLowerCase() });
+    if (m && !isRealWord(code, m[1].toLowerCase())) findings.push({ locale: code, key, value, word: m[1].toLowerCase() });
     /* The Latin-run class over the shared exemption list is written and parked: it reports 305 findings across 43
        locales, some real (a zh-TW value that is the English sentence lowercased) and some legitimate JSON field
        names. Baselining 305 entries would hide the real ones, so it waits for a triage pass. */
