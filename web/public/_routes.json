@@ -7,7 +7,9 @@
     "/auth/",
     "/auth/index.html",
     "/404.html",
-    "/api/*"
+    "/api/*",
+    "/get",
+    "/eon-splash"
   ],
   "exclude": []
 }
