@@ -25,6 +25,14 @@ const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i
 const dry = argv.includes('--dry-run');
 const only = (() => { const i = argv.indexOf('--codes'); return i >= 0 ? new Set(argv[i + 1].split(',')) : null; })();
 const all = argv.includes('--all');
+/* Two options that exist because a key can be present and still be untranslated, and because the English
+   text a key stands for is not always the key. state_validating is an identifier: the label a reader sees
+   is "Validating", and a machine pass handed the identifier translates the identifier. --text names the
+   English source for the keys in the same order as --key; --replace-english treats a value identical to
+   its key as the hole it is, which is how the 192 lifecycle values got here in the first place. */
+const texts = [];
+for (let i = 0; i < argv.length; i++) if (argv[i] === '--text') texts.push(argv[i + 1]);
+const replaceEnglish = argv.includes('--replace-english');
 const keys = [];
 for (let i = 0; i < argv.length; i++) if (argv[i] === '--key') keys.push(argv[i + 1]);
 const BRANDS = ['CORTEX', 'PRISM', 'EON', 'ORION', 'SENTRIX', 'LUCID', 'FORGE', 'REDLINE', 'DATUM', 'EONP'];
@@ -46,7 +54,8 @@ const targets = keys.length ? keys : (all ? [...source] : []);
 if (!targets.length) { console.error('nothing to fill: pass --key "..." or --all'); process.exit(2); }
 
 const missing = {};
-for (const c of codes) missing[c] = targets.filter(k => !(k in dicts[c]));
+for (const c of codes) missing[c] = targets.filter(k => !(k in dicts[c]) || (replaceEnglish && dicts[c][k] === k));
+const srcFor = k => { const i = keys.indexOf(k); return i >= 0 && texts[i] != null ? texts[i] : k; };
 const total = Object.values(missing).reduce((a, v) => a + v.length, 0);
 console.log(`${codes.length} locales, ${targets.length} key(s) asked for, ${total} value(s) missing`);
 if (dry) {
@@ -84,9 +93,10 @@ await Promise.all(Array.from({ length: pool }, async () => {
   while (jobs.length) {
     const [c, k] = jobs.shift();
     let v = null;
-    try { v = await gtx(k, c); } catch (e) { bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: ${e.message}`); continue; }
-    if (v === k) { if (PROPER.has(k)) { (written[c] = written[c] || {})[k] = v; if (++done % 20 === 0) process.stderr.write(`  ${done}\r`); continue; } bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: came back unchanged`); continue; }
-    const lost = BRANDS.filter(b => k.includes(b) && !v.includes(b));
+    const src = srcFor(k);
+    try { v = await gtx(src, c); } catch (e) { bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: ${e.message}`); continue; }
+    if (v === src) { if (PROPER.has(k)) { (written[c] = written[c] || {})[k] = v; if (++done % 20 === 0) process.stderr.write(`  ${done}\r`); continue; } bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: came back unchanged`); continue; }
+    const lost = BRANDS.filter(b => src.includes(b) && !v.includes(b));
     if (lost.length) { bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: translated the product name ${lost.join(', ')}`); continue; }
     (written[c] = written[c] || {})[k] = v;
     if (++done % 20 === 0) process.stderr.write(`  ${done}/${jobs.length + done}\r`);

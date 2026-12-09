@@ -121,6 +121,37 @@ const SAME_OK = new Set(['EON AI', 'EONP', 'EONP/1.0 tasks and results', 'build'
 const english = arKeys.filter(k => ar[k] === k && /[A-Za-z]/.test(k) && !SAME_OK.has(k));
 if (english.length) failures.push({ check: 'arabic-value-is-english', count: english.length, keys: english.slice(0, 20) });
 
+/* A value identical to its key is not a translation, in any pack, not just Arabic. This check used to look
+   only at the Arabic pack, so 192 lifecycle values - state_validating and state_evolving, the states added
+   in 1.12.11 - shipped in 96 languages with the key written back as the value, and this gate went green over
+   every one of them: it asks whether a key is present, and a key is present. The two shapes that are
+   legitimately the same word in both places are a key that is only a brand name (EON, CORTEX) and a key with
+   no Latin letter in it at all; everything else is a hole with a value in it. */
+const BRAND_ONLY = /^(EON|DATUM|CORTEX|ORION|PRISM|FORGE|LUCID|SENTRIX|REDLINE|EONP)([ /.-][A-Za-z0-9.]*)*$/;
+const PROPER = new Set(['Scout', 'Tutor', 'Planner', 'Writer', 'Coach', 'Analyst']);
+/* An identifier key is not a word in any language: state_validating has no translation that equals itself, so a
+   value that does is the key written back. The other shape is a plain word in every pack at once - a cognate
+   lives in a handful of related languages (af:Begin, de:Chat, da:OPTIMAL are real words), while a write-back
+   lands in every pack that got the batch. Both are measured here rather than assumed, and the counts are
+   printed so the next person can see which rule fired. */
+const IDENT_KEY = /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/;
+const sameCount = new Map();
+for (const c of codes) for (const [k, v] of Object.entries(packs[c])) {
+  if (typeof v !== 'string' || v !== k || k.length < 2 || !/[A-Za-z]/.test(k)) continue;
+  if (SAME_OK.has(k) || PROPER.has(k) || BRAND_ONLY.test(k)) continue;
+  sameCount.set(k, (sameCount.get(k) || 0) + 1);
+}
+const WRITE_BACK_PACKS = 20;
+const sameAsKey = [];
+for (const c of codes) {
+  for (const [k, v] of Object.entries(packs[c])) {
+    if (typeof v !== 'string' || v !== k || k.length < 2) continue;
+    if (!/[A-Za-z]/.test(k) || SAME_OK.has(k) || PROPER.has(k) || BRAND_ONLY.test(k)) continue;
+    if (IDENT_KEY.test(k) || (sameCount.get(k) || 0) >= WRITE_BACK_PACKS) sameAsKey.push(`${c}:${k}`);
+  }
+}
+if (sameAsKey.length) failures.push({ check: 'value-is-key', count: sameAsKey.length, keys: sameAsKey.slice(0, 20) });
+
 /* the declaration and the files must match each other */
 const declared = new Set(Object.keys(prov));
 const undeclared = codes.filter(c => !declared.has(c));
@@ -231,6 +262,23 @@ if (process.argv.includes('--self-test')) {
   fs.writeFileSync(arFile, pristine.replace(new RegExp('("' + askedKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '": )"[^"]*"'), '$1"' + askedKey.replace(/"/g, '\\"') + '"'));
   const eng = run(); results.push(['an english value fails the gate', eng.status === 1 && eng.stdout.includes('arabic-value-is-english'), '']);
   fs.writeFileSync(arFile, pristine);
+  /* A value identical to its key in a machine pack is a hole too, and this gate could not see one: it asked
+     the Arabic pack alone. Two controls, in both directions - the break has to fail, and the one shape that
+     is allowed to look like a break (a key that is only a brand name) has to pass. */
+  const deFile = path.join(copy, 'i18n/de.js');
+  const dePristine = fs.readFileSync(deFile, 'utf8');
+  const escDe = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const deKey = Object.keys(packs.de || {}).find(k => IDENT_KEY.test(k) && dePristine.includes('"' + k + '":'));
+  if (!deKey) results.push(['a machine pack has a key this control can break', false, 'no usable key in de']);
+  else {
+    fs.writeFileSync(deFile, dePristine.replace(new RegExp('("' + escDe(deKey) + '": ?)"[^"]*"'), '$1"' + deKey.replace(/"/g, '\\"') + '"'));
+    const sameAsKeyRun = run();
+    results.push(['a value identical to its key in a machine pack fails the gate', sameAsKeyRun.status === 1 && sameAsKeyRun.stdout.includes('value-is-key'), '']);
+    fs.writeFileSync(deFile, dePristine.replace(/\}(;?\s*)$/, ', "CORTEX": "CORTEX"}$1'));
+    const brandRun = run();
+    results.push(['a brand-only key equal to itself still passes', brandRun.status === 0, brandRun.stdout.split('\n').filter(l => l.startsWith('FAIL')).slice(0, 1).join('')]);
+    fs.writeFileSync(deFile, dePristine);
+  }
   /* a key that only a data table asks for must be checked too. The gate once read nothing at all from those
      tables and stayed green, so this removes a data-table label and requires the gate to catch it by name. */
   const esc1 = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
