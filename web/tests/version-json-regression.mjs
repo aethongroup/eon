@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { spawnSync, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { packFingerprint } from '../../tools/sync-builds.mjs';
 const execFileAsync = promisify(execFile);
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -29,10 +30,11 @@ if (v) {
   ok(v.build === version.build, `version.json build ${v.build} equals VERSION.json build ${version.build}`);
   ok(v.build === metaBuild, `version.json build equals the page stamp ${metaBuild}`);
   ok(v.fingerprint === metaFp, `version.json fingerprint ${v.fingerprint} equals the page fingerprint ${metaFp}`);
+  ok(v.packs === packFingerprint(pub), `version.json packs ${v.packs} equals the hash of the packs on disk ${packFingerprint(pub)}`);
   ok(v.cache === cache, `version.json cache ${v.cache} equals the service worker's ${cache}`);
   ok(v.product === 'eon', `version.json product is the product name (${v.product}), not a version`);
   ok(v.version === version.product, `version.json version ${v.version} equals VERSION.json product ${version.product}`);
-  ok(Object.keys(v).sort().join(',') === 'build,cache,fingerprint,product,version',
+  ok(Object.keys(v).sort().join(',') === 'build,cache,fingerprint,packs,product,version',
     `version.json carries exactly the shared keys (${Object.keys(v).sort().join(',')})`);
   ok(!('name' in v) && !('source' in v), 'version.json has no name/source keys left over from the first shape');
 }

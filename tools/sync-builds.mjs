@@ -119,6 +119,19 @@ export function contentFingerprint(src = SRC) {
   }
   return h.digest('hex').slice(0, 8);
 }
+/* The packs are the one part of the payload that changes without a marker moving: a sentence fixed in a
+   translation leaves eon.js byte-identical and the build id unchanged, so a drift check that reads only
+   markers and the stamp prints IN PARITY while the shipped app carries the old sentences. This hashes i18n/
+   alone, so the app's own pack bytes can be held against the live site's published value without fetching
+   97 files, and a difference names the packs instead of "something changed". */
+export function packFingerprint(src = SRC) {
+  const h = crypto.createHash('sha256');
+  const dir = path.join(src, 'i18n');
+  for (const rel of walk(dir).sort()) {
+    h.update(rel); h.update('\0'); h.update(fs.readFileSync(path.join(dir, rel)));
+  }
+  return h.digest('hex').slice(0, 16);
+}
 export function buildStamp(src = SRC, rootDir = root) {
   const build = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8')).build;
   return `${build}-${contentFingerprint(src)}`;
@@ -188,6 +201,7 @@ export function expectedVersionJson(src = SRC, rootDir = root) {
     version: v.product,
     build: v.build,
     fingerprint: contentFingerprint(src),
+    packs: packFingerprint(src),
     cache: computeCacheName(src, rootDir)
   };
 }
