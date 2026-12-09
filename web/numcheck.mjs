@@ -3,7 +3,13 @@
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 
-const BASE = process.env.BASE || 'https://aethon-eon.pages.dev/';
+// BASE is required. This harness measures a running app, and a default of the live site meant a run
+// with BASE unset silently measured production - the one thing a measurement here must never do.
+const BASE = process.env.BASE;
+if (!BASE) {
+  console.error('FAIL: BASE is not set - name the app this measures (http://127.0.0.1:8899/) and it will not guess one');
+  process.exit(2);
+}
 const LANGS = ['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ug', 'yi'];
 const CASES = ['1-2 ثانية', 'v1.0.55', '2.5 GB', '10:00-11:30', '25 ثانية', '1-2', 'الإصدار v1.0.55 متاح', 'الحجم 2.5 GB تقريباً'];
 const eon = fs.readFileSync(new URL('./public/eon.js', import.meta.url), 'utf8');
