@@ -77,7 +77,10 @@ ok(vcmp('1.11.8', '1.11.8') === 0, 'the same version compares equal');
 ok(vcmp('1.11.8', '1.11.10') === -1, 'two-digit patch numbers compare numerically, not as strings');
 ok(vcmp('1.12.0', '1.11.9') === 1, 'a higher minor beats a higher patch');
 ok(/available: vcmp\(current, latest\) < 0/.test(mainjs), 'only a newer feed version is offered');
-ok(mainjs.includes("'https://datum-dl.pages.dev/version/eon/' + osKey()"), 'feed lives on the static datum-dl under /version/eon/<os>');
+/* the feed was named once in main.js (df89c28) instead of being built at the call site, so this asserts the
+   constant and its use rather than an inline concatenation that no longer exists. Same fact, current shape. */
+ok(mainjs.includes("const EON_FEED = 'https://datum-dl.pages.dev/version/eon/'"), 'the feed lives on the static datum-dl under /version/eon/');
+ok(/EON_FEED \+ osKey\(\)/.test(mainjs), 'each OS asks for its own feed key under /version/eon/<os>');
 ok(!mainjs.includes('aethon-dl.aethongroup.workers.dev'), 'the updater no longer asks the Worker host, which dies with the account allowance');
 ok(!mainjs.includes('datum-dl.aethongroup.workers.dev'), 'the dead datum-dl host is gone from the desktop updater');
 ok(/process\.env\.EON_UPDATE_FEED \|\|/.test(mainjs), 'the feed can be pointed elsewhere for a test');
