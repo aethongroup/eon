@@ -75,7 +75,8 @@ const SCRIPT = {
   ka: /[\u10A0-\u10FF]/, hy: /[\u0530-\u058F]/, am: /[\u1200-\u137F]/, zh: /[\u4E00-\u9FFF]/, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/,
   ko: /[\uAC00-\uD7AF]/,
 };
-const codes = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'index.js').map(f => f.slice(0, -3)).sort();
+/* provenance.js is the declaration of how each file was produced, not a locale */
+const codes = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'index.js' && f !== 'provenance.js').map(f => f.slice(0, -3)).sort();
 const load = c => { const w = { EONTR: {} }; new Function('window', fs.readFileSync(path.join(dir, c + '.js'), 'utf8'))(w); return w.EONTR[c] || {}; };
 const dicts = {}; for (const c of codes) dicts[c] = load(c);
 
