@@ -59,12 +59,20 @@ function serve(mode) {
     const server = http.createServer((req, res) => {
       const url = req.url.split('?')[0];
       if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(html); }
-      if (url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ build: version.build, version: version.product })); }
+      if (url === '/api/health' || url === '/api/version') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ build: version.build, version: version.product })); }
       if (url === '/sw.js') { res.writeHead(200, { 'content-type': 'application/javascript' }); return res.end(sw); }
       if (url === '/version.json') {
         if (mode === 'html') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(html); }
         if (mode === 'stale') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(staleJson); }
         res.writeHead(200, { 'content-type': 'application/json' }); return res.end(goodJson);
+      }
+      /* anything else comes off disk: the deploy check reads more than the four surfaces above, and a fixture
+         that answers 404 for a file the real site serves fails for the fixture, not for the deploy */
+      const onDisk = pub + url.replace(/^\//, '');
+      if (fs.existsSync(onDisk) && fs.statSync(onDisk).isFile()) {
+        const ext = (onDisk.match(/\.[a-z]+$/) || [''])[0];
+        const type = { '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css', '.html': 'text/html' }[ext] || 'application/octet-stream';
+        res.writeHead(200, { 'content-type': type }); return res.end(fs.readFileSync(onDisk));
       }
       res.writeHead(404); res.end('not found');
     });
@@ -83,7 +91,7 @@ async function deployCheck(mode) {
 }
 
 const asJson = await deployCheck('json');
-ok(asJson.status === 0, 'the deploy check passes when /version.json answers with matching JSON');
+ok(asJson.status === 0, 'the deploy check passes when /version.json answers with matching JSON' + (asJson.status === 0 ? '' : ' - ' + String(asJson.stdout || asJson.stderr || '').trim().split('\n').slice(-3).join(' | ')));
 const asHtml = await deployCheck('html');
 ok(asHtml.status === 1 && /not JSON/.test(String(asHtml.stdout || '')),
   'the deploy check fails when /version.json answers 200 with HTML instead of JSON');
