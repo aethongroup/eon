@@ -12,3 +12,15 @@ wrong even when the script is right.
 
 The retranslation pass replaces these strings from the English source anyway; the table stays so the
 native pass knows where a hand repair happened.
+
+## Hand translations, 2026-12-09 (written by hand, not machine output; native speaker should check these first)
+
+These 12 values were the English key left in place. Each is a hand-written translation using the file's own
+vocabulary for the neighbouring terms. Kept in English on purpose: `EON AI` (a product name) and `build` (the
+stamp label) in my, sd and dv.
+
+| file | keys |
+|---|---|
+| my.js (Burmese) | the 9 sentences about private keys and the 100-chat limit, creating and publishing an encryption key, sending, signing and queueing a federated message, "Federated messages", "No federated messages yet.", the key-created line with its fingerprint, and "Message signed and queued for delivery." Terms to confirm: ဖက်ဒရေးရှင်း (federated), ကုဒ်ဝှက်သော့ (encryption key), လက်ဗွေအမှတ် (fingerprint), သတ္တဝါ (entity, as the file already uses it) |
+| sd.js (Sindhi) | "Sign in to synchronize and manage relationships in your account." and "Governance Center" (گورننس سينٽر, from the file's own گورننس) |
+| dv.js (Dhivehi) | "Other systems" (އެހެން ސިސްޓަމްތައް, from the file's own ސިސްޓަމް) |
