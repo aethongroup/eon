@@ -60,19 +60,49 @@ for (const { f, s } of appSrc) {
   }
 }
 
-/* the two data tables whose strings are pack keys, extracted by block so a literal anywhere in them counts */
-const DATA_TABLES = ['XD', 'STARTERS'];
+/* the data tables whose strings are pack keys, extracted by block so a literal anywhere in them counts. The block
+   is found by matching the bracket that follows `var NAME=`, not by looking for a closing line: an array can end
+   `\n];` and an object literal `};function ...` on the same line, and a search for one shape silently reads
+   nothing when it meets the other. Reading nothing is the dangerous failure here - the gate would then report the
+   mapping's keys as unasked and invite someone to delete them, which is exactly what a planted control caught. */
+const DATA_TABLES = [
+  { name: 'XD', ids: true },        /* entries are [id, [label], [description], platform] */
+  { name: 'STARTERS', ids: false },
+  { name: 'STATEKEY', ids: false },  /* the values are the pack keys and are lowercase by design */
+];
 for (const { f, s } of appSrc) {
-  for (const name of DATA_TABLES) {
+  for (const { name, ids } of DATA_TABLES) {
     const start = s.indexOf('var ' + name + '=');
     if (start < 0) continue;
-    const end = s.indexOf('\n];', start);
+    const eq = s.indexOf('=', start);
+    let k = eq + 1;
+    while (k < s.length && /\s/.test(s[k])) k++;
+    const openCh = s[k];
+    if (openCh !== '[' && openCh !== '{') continue;
+    const closeCh = openCh === '[' ? ']' : '}';
+    let depth = 0, inStr = false, esc = false, end = -1;
+    for (let j = k; j < s.length; j++) {
+      const c = s[j];
+      if (inStr) {
+        if (esc) { esc = false; continue; }
+        if (c === '\\') { esc = true; continue; }
+        if (c === '"' || c === "'") inStr = false;
+        continue;
+      }
+      if (c === '"' || c === "'") { inStr = true; continue; }
+      if (c === openCh) depth++;
+      else if (c === closeCh && --depth === 0) { end = j; break; }
+    }
     if (end < 0) continue;
-    const block = s.slice(start, end);
+    const block = s.slice(k, end + 1);
     for (let i = 0; i < block.length; i++) {
       const lit = litAt(block, i);
       if (!lit) continue;
       const v = lit.value;
+      /* in the permission table a bare lowercase word is an id or a platform, not a label the app asks the pack
+         for: camera, mic, geo, web. The labels beside them (Camera, Microphone) are the keys, and those are read.
+         A table without ids keeps every literal, because there the lowercase word is the key itself. */
+      if (ids && /^[a-z][a-z0-9_-]*$/.test(v)) { i = lit.end - 1; continue; }
       if (/[A-Za-z]/.test(v) && !asked.has(v)) asked.set(v, f + ' data');
       i = lit.end - 1;
     }
@@ -201,7 +231,35 @@ if (process.argv.includes('--self-test')) {
   fs.writeFileSync(arFile, pristine.replace(new RegExp('("' + askedKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '": )"[^"]*"'), '$1"' + askedKey.replace(/"/g, '\\"') + '"'));
   const eng = run(); results.push(['an english value fails the gate', eng.status === 1 && eng.stdout.includes('arabic-value-is-english'), '']);
   fs.writeFileSync(arFile, pristine);
+  /* a key that only a data table asks for must be checked too. The gate once read nothing at all from those
+     tables and stayed green, so this removes a data-table label and requires the gate to catch it by name. */
+  const esc1 = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let dataKey = null, dataStripped = null;
+  for (const [k, v] of asked) {
+    if (!String(v).includes('data')) continue;
+    const stripped = pristine.replace(new RegExp('"' + esc1(k) + '": "[^"]*", '), '');
+    if (stripped !== pristine) { dataKey = k; dataStripped = stripped; break; }
+  }
+  if (!dataKey) results.push(['a data-table key is in the asked set', false, 'no removable key was attributed to a data table']);
+  else {
+    fs.writeFileSync(arFile, dataStripped);
+    const dm = run();
+    results.push(['a removed data-table key fails the gate', dm.status === 1 && dm.stdout.includes('missing-from-arabic'), '']);
+    fs.writeFileSync(arFile, pristine);
+  }
   const provFile = path.join(copy, 'i18n/provenance.js');
+  /* the lifecycle mapping's keys are written down only in that table, so a mapping value with no pack entry has
+     to fail. Without this control the gate could read the table and still not use it. */
+  const ejsFile = path.join(copy, 'eon.js');
+  const ejsPristine = fs.readFileSync(ejsFile, 'utf8');
+  const brokenMap = ejsPristine.replace(/ACTIVE:'state_active'/, "ACTIVE:'state_not_a_key'");
+  if (brokenMap === ejsPristine) results.push(['the lifecycle mapping is in the source', false, 'STATEKEY value not found']);
+  else {
+    fs.writeFileSync(ejsFile, brokenMap);
+    const mm = run();
+    results.push(['a mapping key with no pack entry fails the gate', mm.status === 1 && mm.stdout.includes('missing-from-arabic'), '']);
+    fs.writeFileSync(ejsFile, ejsPristine);
+  }
   const provPristine = fs.readFileSync(provFile, 'utf8');
   fs.writeFileSync(provFile, provPristine.replace(/"ar": \{"mode": "hand-written"\}/, '"ar": {"mode": "machine-assisted"}'));
   const mode = run(); results.push(['arabic declared machine fails the gate', mode.status === 1 && mode.stdout.includes('arabic-not-declared-hand-written'), '']);

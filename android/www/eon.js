@@ -88,7 +88,7 @@ function L(en){var t=window.EONTR&&window.EONTR[lang];var v=t&&t[en];if(v){var s
    declares hand-written, so the sheet says nothing about it. */
 function provNote(){var p=window.EONPROV&&window.EONPROV[lang];if(!p||p.mode!=='machine-assisted')return '';return '<p>'+bidi(p.notice||'')+'</p>'}
 function stT(s){var k=String(s==null?'':s);var t=window.EONTR&&window.EONTR[lang];if(t){var v=t[k]||t[k.toUpperCase()];if(v){var q=bidi(v);if(noIso(q)!==noIso(k))return q}}
-  var w=k.toLowerCase().replace(/_/g,' ');return w.charAt(0).toUpperCase()+w.slice(1)}
+  var w=k.toLowerCase().replace(/_/g,' ').replace(/^state /,'');return w.charAt(0).toUpperCase()+w.slice(1)}
 function T(x){var t=window.EONTR&&window.EONTR[lang];var v=t&&t[x];if(v){var s=bidi(v);if(noIso(s)!==noIso(x))return s}return fb(x)}
 /* The address bar carries the language, so a link opens in the language it was shared in. replaceState keeps
    the router's hash and fires no hashchange, so the page does not re-render for it. */
@@ -112,8 +112,8 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.84';
-var RELEASE='1.12.10';    /* the release number; the build counter above is not one */
+var VER='0.85';
+var RELEASE='1.12.11';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -339,8 +339,13 @@ async function createEntity(g,parent){
 }
 function list(){return Object.keys(DB.entities).map(function(k){return DB.entities[k]}).sort(function(a,b){return b.created-a.created})}
 function ver(v,part){var p=v.split('.').map(Number);p[part]++;for(var i=part+1;i<3;i++)p[i]=0;return p.join('.')}
+/* A lifecycle value is data - 'ACTIVE' is what the state machine stores - and a label is a pack key. They
+   were the same string, so one word had two spellings in every pack and the spelling a screen showed
+   depended on the casing the call site happened to use. Each state now has one key, named here once.
+   PAUSED keeps the key it already had: the app's health line reads it as a status word too. */
+var STATEKEY={DRAFT:'state_draft',INITIALIZED:'state_initialized',VALIDATING:'state_validating',ACTIVE:'state_active',PAUSED:'PAUSED',QUARANTINED:'state_quarantined',EVOLVING:'state_evolving',ARCHIVED:'state_archived'};function stateKey(s){return STATEKEY[s]||s}
 /* ---------- ui helpers ---------- */
-function stPill(s){return '<span class="pill s-'+s+'">'+stT(s)+'</span>'}
+function stPill(s){return '<span class="pill s-'+s+'">'+stT(stateKey(s))+'</span>'}
 function chips(a){return (a||[]).map(function(x){return '<span class="chip">'+esc(x)+'</span>'}).join('')}
 var ICON={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',eon:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/>',plus:'<path d="M12 5v14M5 12h14"/>',net:'<circle cx="5" cy="6" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="12" cy="19" r="2"/><path d="M7 7l10 1M6 8l5 10M18 10l-5 8"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',pulse:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',mem:'<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',msg:'<path d="M20 15a2 2 0 0 1-2 2H9l-4 3V6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2z"/>'};
 function ic(n){return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ICON[n]+'</svg>'}
@@ -426,7 +431,7 @@ function agentCard(e){
   var ac=accent(e.id),ld=loadOf(e),tr=(e.traits&&e.traits[0])||(e.skills&&e.skills[0])||'entity';
   return '<div class="ag" style="--ac:'+ac+'"><div class="agh"><span class="agi">'+BRAIN+(e.lifecycle==='ACTIVE'?'<i class="pu"></i>':'')+'</span><div class="agn"><b>'+esc(e.name)+'</b><small>'+esc(String(tr).toUpperCase())+'</small></div>'+stPill(e.lifecycle)+'</div>'+
    '<div class="agl"><span>'+L('NEURAL LOAD')+'</span><span>'+ld+'%</span></div><div class="bar"><i style="width:'+Math.max(ld,2)+'%"></i></div>'+
-   '<div class="agb"><a href="#/e/'+e.id+'" data-go="'+e.id+':chat">'+L('CHAT')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':mem">'+L('MEMORY')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':aud">'+L('LOG')+'</a></div></div>'
+   '<div class="agb"><a href="#/e/'+e.id+'" data-go="'+e.id+':chat">'+L('Chat')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':mem">'+L('Memory')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':aud">'+L('LOG')+'</a></div></div>'
 }
 function entCard(e){return agentCard(e)}
 var entQ='',entF='ALL';
@@ -434,7 +439,7 @@ function entFiltered(){var q=entQ.trim().toLowerCase();return list().filter(func
 function entGrid(){var all=list(),es=entFiltered();return es.map(entCard).join('')||'<div class="card mu">'+(all.length?L('No entities match.'):L('No entities yet.')+' <a href="#/new" style="color:var(--c1)">'+L('Create one')+'</a>')+'</div>'}
 function vEntities(){
   var all=list(),st=['ALL'];all.forEach(function(e){if(st.indexOf(e.lifecycle)<0)st.push(e.lifecycle)});if(st.indexOf(entF)<0)entF='ALL';
-  return '<h1>'+L('Entities')+'</h1>'+(all.length>1?'<div class="row" style="margin-bottom:10px"><input id="eq" type="search" maxlength="60" aria-label="'+L('Search entities')+'" placeholder="'+L('Search entities')+'" value="'+esc(entQ)+'"><select id="ef" aria-label="'+L('Filter by state')+'">'+st.map(function(x){return '<option value="'+x+'"'+(x===entF?' selected':'')+'>'+(x==='ALL'?L('All states'):T(x))+'</option>'}).join('')+'</select></div>':'')+'<div class="eg" id="eg" aria-live="polite">'+entGrid()+'</div>'+(all.length?'':starterCards())
+  return '<h1>'+L('Entities')+'</h1>'+(all.length>1?'<div class="row" style="margin-bottom:10px"><input id="eq" type="search" maxlength="60" aria-label="'+L('Search entities')+'" placeholder="'+L('Search entities')+'" value="'+esc(entQ)+'"><select id="ef" aria-label="'+L('Filter by state')+'">'+st.map(function(x){return '<option value="'+x+'"'+(x===entF?' selected':'')+'>'+(x==='ALL'?L('All states'):stT(stateKey(x)))+'</option>'}).join('')+'</select></div>':'')+'<div class="eg" id="eg" aria-live="polite">'+entGrid()+'</div>'+(all.length?'':starterCards())
 }
 function bindEntities(){var q=$('#eq'),f=$('#ef');function up(){$('#eg').innerHTML=entGrid()}if(q)q.oninput=function(){entQ=q.value;up()};if(f)f.onchange=function(){entF=f.value;up()}}
 var STARTERS=[
@@ -668,7 +673,7 @@ function bindEntity(id){
   document.querySelectorAll('[data-perm]').forEach(function(b){b.onclick=function(){var k=b.dataset.perm;if(k==='external_actions')return;e.perms[k]=!e.perms[k];audit(e.id,'governance',k+' = '+e.perms[k]);save();render()}});
   if($('#lim')){$('#lim').oninput=function(){$('#lv').textContent=this.value};$('#lim').onchange=function(){e.limits.daily_calls=+this.value;audit(e.id,'governance','daily limit '+this.value);save()}}
   document.querySelectorAll('[data-st]').forEach(function(b){b.onclick=function(){setState(e,b.dataset.st,'by owner');save();render()}});
-  if($('#rv'))$('#rv').onclick=function(){var f=runValidation(e);toast(f.length?L('Still failing: ')+f.join(', '):L('ACTIVE'));render()};
+  if($('#rv'))$('#rv').onclick=function(){var f=runValidation(e);toast(f.length?L('Still failing: ')+f.join(', '):stT(stateKey('ACTIVE')));render()};
   if($('#del'))$('#del').onclick=function(){if(!confirm(L('Delete this entity permanently?')))return;var k=keys();delete k[e.id];saveKeys(k);Object.keys(DB.entities).forEach(function(i){if(DB.entities[i].parent===e.id)DB.entities[i].parent=null});delete DB.entities[e.id];delete SIGS[e.id];DB.tomb[e.id]=Date.now();audit(e.id,'delete','entity deleted');save();location.hash='#/entities'}
 }
 function dl(name,obj){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name.replace(/[^\w.-]+/g,'_');a.click()}
