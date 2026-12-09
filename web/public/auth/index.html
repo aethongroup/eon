@@ -122,7 +122,7 @@ window.__OAUTH_GOT = (function () {
      won over the canonical one, so a stale file can never win again. */
   function fromCanon(res) {
     var s = document.createElement("script");
-    s.src = "https://datumhq.pages.dev/datum-oauth.v1.js";
+    s.src = "https://datumhq.pages.dev/datum-oauth.v1.js?v=15874537";
     s.onload = function () { res(window.DATUM_OAUTH || null); };
     s.onerror = function () { res(null); };
     document.head.appendChild(s);
