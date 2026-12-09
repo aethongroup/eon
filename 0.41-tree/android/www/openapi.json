@@ -1,0 +1,58 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "AETHON EON developer API",
+    "version": "0.41",
+    "description": "Read your entities and chat with them from your own apps. Create a key in the EON app (Developers page). Chats are limited to 100 per key per UTC day; every response carries X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset, and Retry-After once the limit is exceeded."
+  },
+  "servers": [{ "url": "/" }],
+  "components": {
+    "securitySchemes": { "key": { "type": "http", "scheme": "bearer", "description": "API key that starts with eonk_ (40 hex characters)." } },
+    "schemas": {
+      "Entity": { "type": "object", "properties": { "id": { "type": "string", "example": "eon_0123456789" }, "name": { "type": "string" }, "purpose": { "type": "string" }, "traits": { "type": "array", "items": { "type": "string" } }, "skills": { "type": "array", "items": { "type": "string" } }, "goals": { "type": "array", "items": { "type": "string" } }, "lifecycle": { "type": "string", "example": "ACTIVE" }, "version": { "type": "string" }, "algorithm": { "type": "string" }, "public_key": { "type": "string" } } },
+      "Error": { "type": "object", "properties": { "error": { "type": "string" } } }
+    },
+    "headers": {
+      "XRateLimitLimit": { "schema": { "type": "integer" }, "description": "Chats allowed per key per UTC day." },
+      "XRateLimitRemaining": { "schema": { "type": "integer" }, "description": "Chats left today." },
+      "XRateLimitReset": { "schema": { "type": "integer" }, "description": "Unix time (seconds) when the quota resets." },
+      "RetryAfter": { "schema": { "type": "integer" }, "description": "Seconds until the quota resets. Sent with 429 responses." }
+    }
+  },
+  "security": [{ "key": [] }],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Service health (no key needed)", "security": [],
+        "responses": { "200": { "description": "Database reachable" }, "503": { "description": "Database not reachable" } }
+      }
+    },
+    "/api/v1/entities": {
+      "get": {
+        "summary": "List your entities",
+        "responses": { "200": { "description": "Entities", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "count": { "type": "integer" }, "entities": { "type": "array", "items": { "$ref": "#/components/schemas/Entity" } } } } } } }, "401": { "description": "Missing or invalid key" } }
+      }
+    },
+    "/api/v1/entities/{id}": {
+      "get": {
+        "summary": "Get one entity",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^eon_[0-9a-f]{10}$" } }],
+        "responses": { "200": { "description": "Entity" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/v1/entities/{id}/chat": {
+      "post": {
+        "summary": "Send one message to an ACTIVE entity (stateless)",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^eon_[0-9a-f]{10}$" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string", "maxLength": 1500 } } } } } },
+        "responses": {
+          "200": { "description": "Reply", "headers": { "X-RateLimit-Limit": { "$ref": "#/components/headers/XRateLimitLimit" }, "X-RateLimit-Remaining": { "$ref": "#/components/headers/XRateLimitRemaining" }, "X-RateLimit-Reset": { "$ref": "#/components/headers/XRateLimitReset" } } },
+          "409": { "description": "Entity is not ACTIVE" },
+          "413": { "description": "Body larger than 12 KB" },
+          "429": { "description": "Daily limit reached", "headers": { "Retry-After": { "$ref": "#/components/headers/RetryAfter" } } },
+          "504": { "description": "The model did not answer in time" }
+        }
+      }
+    }
+  }
+}

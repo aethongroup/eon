@@ -1,0 +1,12 @@
+{
+ "name": "aethon-eon-web",
+ "version": "0.41.0",
+ "private": true,
+ "description": "AETHON EON web app and Cloudflare Pages functions.",
+ "scripts": {
+  "test": "node tests/run-all.mjs",
+  "sync": "node ../tools/sync-builds.mjs",
+  "sync:check": "node ../tools/sync-builds.mjs --check",
+  "deploy": "wrangler pages deploy public"
+ }
+}

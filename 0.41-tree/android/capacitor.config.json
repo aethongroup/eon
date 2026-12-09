@@ -1,0 +1,15 @@
+{
+ "appId": "com.aethon.eon",
+ "appName": "EON",
+ "webDir": "www",
+ "android": {
+  "allowMixedContent": false,
+  "backgroundColor": "#030c1b"
+ },
+ "plugins": {
+  "CapacitorHttp": {
+   "enabled": true
+  }
+ },
+ "backgroundColor": "#030c1b"
+}

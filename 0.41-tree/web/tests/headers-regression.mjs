@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import crypto from 'node:crypto';
+const h = fs.readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const csp = (h.match(/Content-Security-Policy:\s*(.+)/) || [])[1] || '';
+assert.ok(csp, 'CSP header present');
+const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+for (const s of inline) assert.ok(csp.includes(`'sha256-${crypto.createHash('sha256').update(s).digest('base64')}'`), 'every inline script is covered by a CSP hash (update _headers when it changes)');
+assert.ok(!/script-src[^;]*unsafe-inline|script-src[^;]*unsafe-eval/.test(csp), 'scripts are never unsafe-inline/eval');
+for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "default-src 'self'"]) assert.ok(csp.includes(d), d);
+assert.ok(csp.includes('https://aethongroup.pages.dev'), 'sign-in origin stays allowed');
+for (const k of ['X-Frame-Options: DENY', 'Strict-Transport-Security', 'X-Content-Type-Options: nosniff', 'Referrer-Policy', 'Permissions-Policy']) assert.ok(h.includes(k), k);
+assert.ok(/camera=\(self\)/.test(h) && /microphone=\(self\)/.test(h) && /geolocation=\(self\)/.test(h), 'features the app uses stay allowed for itself');
+assert.ok(!/bluetooth/.test(h), 'no unrecognised Permissions-Policy features');
+console.log('headers regression: ' + (inline.length + 13) + ' assertions passed');

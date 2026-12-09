@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { normalizeRelationInput, validEntityId } from '../functions/_relations.js';
+const a = 'eon_0123456789', b = 'eon_abcdef0123';
+assert.equal(validEntityId(a), true);
+assert.equal(validEntityId('eon_ABCDEF0123'), false);
+assert.equal(validEntityId('../eon_0123456789'), false);
+assert.equal(normalizeRelationInput(null).error, 'bad_payload');
+assert.equal(normalizeRelationInput({ action: 'delete', actor: a, peer: b }).error, 'bad_action');
+assert.equal(normalizeRelationInput({ action: 'create', actor: a, peer: a }).error, 'bad_entities');
+assert.equal(normalizeRelationInput({ action: 'create', actor: a, peer: b, type: 'admin' }).error, 'bad_relation_type');
+const created = normalizeRelationInput({ action: 'create', actor: a, peer: b, type: 'collaborates', note: '  hello  ' });
+assert.deepEqual(created.value, { action: 'create', actor: a, peer: b, type: 'collaborates', note: 'hello' });
+assert.equal(normalizeRelationInput({ action: 'accept', actor: b, peer: a }).value.action, 'accept');
+assert.equal(normalizeRelationInput({ action: 'block', actor: a, peer: b }).value.action, 'block');
+console.log('relations regression: 9 assertions passed');

@@ -1,0 +1,81 @@
+{
+ "name": "eon",
+ "productName": "EON",
+ "version": "1.11.0",
+ "description": "EON by AETHON: local-first digital entities.",
+ "main": "main.js",
+ "author": "AETHON",
+ "license": "UNLICENSED",
+ "scripts": {
+  "start": "electron .",
+  "dist": "electron-builder",
+  "dist:mac": "electron-builder --mac --arm64 --x64",
+  "dist:win": "electron-builder --win",
+  "dist:linux": "electron-builder --linux"
+ },
+ "devDependencies": {
+  "electron": "^33.4.11",
+  "electron-builder": "^25.0.0",
+  "puppeteer-core": "^25.19.0"
+ },
+ "build": {
+  "appId": "com.aethon.eon",
+  "productName": "EON",
+  "files": [
+   "main.js",
+   "preload.js",
+   "api-paths.js",
+   "renderer/**",
+   "icon.png",
+   "tray.png",
+   "tray@2x.png"
+  ],
+  "win": {
+   "target": [
+    {
+     "target": "nsis",
+     "arch": [
+      "x64"
+     ]
+    }
+   ],
+   "icon": "build/icon.ico"
+  },
+  "linux": {
+   "target": [
+    "AppImage"
+   ],
+   "icon": "build/icon.png",
+   "category": "Utility"
+  },
+  "mac": {
+   "target": [
+    {
+     "target": "dmg",
+     "arch": [
+      "arm64",
+      "x64"
+     ]
+    }
+   ],
+   "icon": "build/icon.png",
+   "category": "public.app-category.productivity",
+   "identity": null,
+   "hardenedRuntime": false,
+   "gatekeeperAssess": false
+  },
+  "directories": {
+   "buildResources": "build"
+  },
+  "dmg": {
+   "title": "EON ${version}"
+  },
+  "artifactName": "EON-${version}-${arch}.${ext}",
+  "nsis": {
+   "installerIcon": "build/icon.ico",
+   "uninstallerIcon": "build/icon.ico",
+   "installerHeaderIcon": "build/icon.ico",
+   "shortcutName": "EON"
+  }
+ }
+}
