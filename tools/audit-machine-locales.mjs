@@ -89,7 +89,7 @@ const FAMILY_MEMBERS = {
   latinLong: ['de','nl','sv','da','no','is','lb','fi','hu','et','tr','af'],
   cyrillic: ['ru','uk','bg','sr','mk','be','kk','ky','tg','mn'],
   greek: ['el'],
-  rtl: ['fa','ur','ps','sd','ug','dv'],
+  rtl: ['ar','fa','ur','ps','sd','ug','dv'],
   hebrew: ['he','yi'],
   indic: ['hi','mr','bn','gu','pa','ta','te','kn','ml','si','ne'],
   cjk: ['zh','zh-TW','ja','ko'],
@@ -136,10 +136,17 @@ for (const c of codes) {
     if (vals.length && ok / vals.length < 0.5) f.wrongScript = [[`${ok}/${vals.length} values in the expected script`, c]];
   }
   const counts = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.length]));
-  if (Object.values(counts).some(n => n > 0)) report[c] = { counts, examples: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.slice(0, 2)])) };
+  if (Object.values(counts).some(n => n > 0)) report[c] = { counts, examples: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.slice(0, 2)])), full: f };
 }
 const totals = {};
 for (const { counts } of Object.values(report)) for (const [k, n] of Object.entries(counts)) totals[k] = (totals[k] || 0) + n;
+if (process.argv.includes('--cells')) {
+  /* every length cell, unsliced, for tools/measure-label-fit.mjs */
+  const cells = [];
+  for (const [code, r] of Object.entries(report)) for (const c of (r.full?.length || [])) cells.push([code, ...c]);
+  console.log(JSON.stringify(cells));
+  process.exit(0);
+}
 if (asJson) { console.log(JSON.stringify({ locales: codes.length - 1, totals, families: famStats, report }, null, 1)); process.exit(0); }
 console.log(`machine locales audited: ${codes.length - 1}   defects: ${JSON.stringify(totals)}`);
 console.log('length by script family (cells over their own budget / cells):');
