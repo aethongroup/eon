@@ -19,14 +19,17 @@ VERSION=${1:?usage: wait-for-route.sh <version> <os> [os...]}
 shift
 [ $# -gt 0 ] || { echo "usage: wait-for-route.sh <version> <os> [os...]"; exit 2; }
 ROUTES=("$@")
-BASE=${FEED_BASE:-https://datum-dl.pages.dev}
+# No default host. A check that defaults to the live feed measures production when someone meant a
+# staging one, and says nothing about it; naming the feed is the caller's job.
+BASE=${FEED_BASE:?FEED_BASE is not set - name the feed this check should read}
 ATTEMPTS=${ATTEMPTS_PER_ROUND:-15}
 SLEEP=${SLEEP_SECONDS:-20}
+# defaulted-input-ok: a retry count, not a measurement - two rounds of polling with one rebuild request between them
 ROUNDS=${ROUNDS:-2}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-rebuild_outcome=none
-rebuild_at=never
+rebuild_outcome=""
+rebuild_at="never"
 
 declare -A last
 all_offer() {
@@ -46,7 +49,7 @@ for round in $(seq 1 "$ROUNDS"); do
     if all_offer; then
       for os in "${ROUTES[@]}"; do printf -- '--- %s\n%s\n' "$os" "${last[$os]}"; done
       echo "the routes offer $VERSION for: ${ROUTES[*]}"
-      if [ "$rebuild_outcome" != "none" ]; then
+      if [ -n "$rebuild_outcome" ]; then
         echo "feed rebuild was requested first: $rebuild_outcome at $rebuild_at"
       fi
       exit 0
@@ -60,7 +63,6 @@ for round in $(seq 1 "$ROUNDS"); do
     rebuild_outcome=$(printf '%s\n' "$out" | sed -n 's/^FEED_REBUILD_OUTCOME=//p')
     rebuild_at=$(printf '%s\n' "$out" | sed -n 's/^FEED_REBUILD_AT=//p')
     detail=$(printf '%s\n' "$out" | sed -n 's/^FEED_REBUILD_DETAIL=//p')
-    : "${rebuild_outcome:=unknown}" "${rebuild_at:=unknown}"
     echo "asked the feed to rebuild: $rebuild_outcome at $rebuild_at (${detail:-no detail})"
     # $GITHUB_ENV, when this runs in a workflow, so a later step can see it too.
     if [ -n "${GITHUB_ENV:-}" ]; then
@@ -72,7 +74,7 @@ done
 
 for os in "${ROUTES[@]}"; do printf -- '--- %s (last read)\n%s\n' "$os" "${last[$os]:-}"; done
 echo "the routes still do not offer $VERSION for: ${ROUTES[*]}"
-echo "feed rebuild: $rebuild_outcome at $rebuild_at"
+echo "feed rebuild: ${rebuild_outcome:-none} at $rebuild_at"
 echo "a rebuild that could not be requested or that has not landed yet is a lag, not a broken build:"
 echo "the artifacts above are uploaded and the release names them; the feed is behind them."
 exit 1

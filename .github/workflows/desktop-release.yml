@@ -89,6 +89,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
@@ -111,6 +112,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
@@ -192,6 +194,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
@@ -212,6 +215,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
@@ -305,6 +309,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")
@@ -327,6 +332,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./desktop/package.json').version")

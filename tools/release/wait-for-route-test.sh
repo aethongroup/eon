@@ -48,7 +48,7 @@ run_case() {
   local name=$1 feedcase=$2 want_exit=$3 want_rebuild=$4
   : > "$count"
   out=$(PATH="$tmp/bin:$PATH" COUNT_FILE="$count" FEED_CASE="$feedcase" \
-        ATTEMPTS_PER_ROUND=2 SLEEP_SECONDS=0 ROUNDS=2 \
+        FEED_BASE=https://feed.invalid ATTEMPTS_PER_ROUND=2 SLEEP_SECONDS=0 ROUNDS=2 \
         bash "$script" 1.12.11 linux linux-deb 2>&1)
   code=$?
   asked=$(printf '%s\n' "$out" | grep -c '^asked the feed to rebuild' || true)
