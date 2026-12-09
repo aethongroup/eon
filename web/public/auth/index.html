@@ -40,11 +40,14 @@ window.__OAUTH_GOT = (function () {
   img{width:52px;height:52px;display:block;margin:0 auto 16px;border-radius:14px}
   h1{font-size:1.2rem;margin:0 0 8px;font-weight:700}
   p{margin:6px 0 0;color:var(--mut);word-break:break-word}
-  .detail{margin-top:12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d2ea;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;text-align:start;word-break:break-all}
-  .detail[hidden]{display:none}
+  .sec{margin-top:10px;color:#7b86a6;font-size:.86rem}
+  .dt{margin-top:18px;font-size:.78rem;color:#7b86a6}
+  .dt[hidden]{display:none}
+  .dt summary{cursor:pointer;color:#8b95b3;list-style:none}
+  .dt summary::-webkit-details-marker{display:none}
+  .code{margin:8px 0 0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#8b95b3;word-break:break-all;text-align:start}
   .btn{display:inline-flex;align-items:center;justify-content:center;margin-top:22px;padding:13px 22px;border-radius:999px;background:linear-gradient(180deg,#8f9cff,#5d6bf0);color:#08101f;font-weight:800;text-decoration:none}
   .btn[hidden]{display:none}
-  .ar{direction:rtl;font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin-top:10px}
   .spin{width:22px;height:22px;margin:0 auto 14px;border-radius:50%;border:2px solid rgba(255,255,255,.18);border-top-color:#8f9cff;animation:sp .9s linear infinite}
   .spin[hidden]{display:none}
   @keyframes sp{to{transform:rotate(360deg)}}
@@ -55,11 +58,14 @@ window.__OAUTH_GOT = (function () {
 <main class="card" role="status" aria-live="polite">
   <img src="/eon-mark.png" alt="DATUM">
   <div class="spin" id="sp"></div>
-  <h1 id="h">Signing you in…</h1>
-  <p id="m">One moment while DATUM hands your session back to the app.</p>
-  <p class="ar" id="mar" dir="rtl">لحظة واحدة وبنرجّع تسجيل الدخول للتطبيق.</p>
-  <div class="detail" id="d" hidden></div>
-  <a class="btn" id="b" href="/" hidden>Back to DATUM</a>
+  <h1 id="h"></h1>
+  <p id="m"></p>
+  <p class="sec" id="sec"></p>
+  <a class="btn" id="b" href="/" hidden></a>
+  <details class="dt" id="dt" hidden>
+    <summary id="ds">تفاصيل</summary>
+    <p class="code" id="d"></p>
+  </details>
 </main>
 <script>
 (function () {
@@ -67,19 +73,44 @@ window.__OAUTH_GOT = (function () {
     sp: document.getElementById("sp"),
     h: document.getElementById("h"),
     m: document.getElementById("m"),
-    mar: document.getElementById("mar"),
+    sec: document.getElementById("sec"),
+    dt: document.getElementById("dt"),
+    ds: document.getElementById("ds"),
     d: document.getElementById("d"),
     b: document.getElementById("b")
   };
-  function show(title, msg, arabic, detail) {
+  /* The app's own language decides which language leads. Arabic is the product's first language, so a
+     person whose app is Arabic reads the Arabic sentence first and the English one as the smaller line;
+     an English app reads it the other way round. A stored choice wins, then the device language. */
+  var LANG = (function () {
+    try { var s = localStorage.getItem("eon_lang"); if (s) return String(s).toLowerCase().split("-")[0]; } catch (e) {}
+    var n = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+    return String(n).toLowerCase().split("-")[0];
+  })();
+  var AR = LANG === "ar";
+  try { document.documentElement.lang = LANG; document.documentElement.dir = AR ? "rtl" : "ltr"; } catch (e) {}
+  /* One pair of sentences, both languages, one of them leading. Nothing here blames the person and
+     nothing here is a string from the code. */
+  function paint(enT, enM, arT, arM) {
+    el.h.textContent = AR ? arT : enT;
+    el.h.dir = AR ? "rtl" : "ltr";
+    el.m.textContent = AR ? arM : enM;
+    el.m.dir = el.h.dir;
+    var secT = AR ? enT : arT, secM = AR ? enM : arM;
+    el.sec.textContent = secT ? (secT + ": " + secM) : "";
+    el.sec.dir = AR ? "ltr" : "rtl";
+    el.sec.style.display = secT ? "" : "none";
+    el.b.textContent = AR ? "العودة إلى DATUM" : "Back to DATUM";
+    try { document.title = (AR ? "تسجيل الدخول" : "Signing in") + " · DATUM"; } catch (e) {}
+  }
+  function show(enT, enM, arT, arM, detail) {
     el.sp.hidden = true;
-    el.h.textContent = title;
-    el.m.textContent = msg;
-    el.mar.textContent = arabic || "";
-    el.mar.style.display = arabic ? "" : "none";
-    if (detail) { el.d.textContent = detail; el.d.hidden = false; }
+    paint(enT, enM, arT, arM);
+    if (detail) { el.d.textContent = detail; el.dt.hidden = false; }
     el.b.hidden = false;
   }
+  paint("Signing you in…", "One moment while DATUM hands your session back to the app.",
+        "جارٍ تسجيل الدخول…", "لحظة واحدة حتى يعيد DATUM جلستك إلى التطبيق.");
   function safeNext(n) {
     n = String(n || "");
     if (!/^\//.test(n) || /^\/\//.test(n)) return "/";
@@ -109,47 +140,70 @@ window.__OAUTH_GOT = (function () {
   var got = window.__OAUTH_GOT || {};
   withLib().then(function (D) {
     if (!D) {
-      show("Sign-in did not finish", "The DATUM sign-in script could not load. Try again from the app.", "لم يكتمل تسجيل الدخول. حاول مرة أخرى من التطبيق.", "datum-oauth.v1.js did not load");
+      show("Sign-in did not finish", "The sign-in could not start. Try again from the app.",
+           "لم يكتمل تسجيل الدخول", "تعذّر بدء تسجيل الدخول. حاول مرة أخرى من التطبيق.",
+           "datum-oauth.v1.js did not load");
       return;
     }
     /* The provider's code, in the person's own words. A code we do not know falls back to
        the provider's raw string instead of inventing a meaning for it. */
     var REASON = {
-      access_denied: ["You cancelled the sign-in", "Nothing was changed. Sign in again when you are ready.", "لقد ألغيت تسجيل الدخول. لم يتغيّر شيء. سجّل الدخول متى أردت."],
-      invalid_request: ["That sign-in link was not valid", "Start again from the app's sign-in button.", "رابط تسجيل الدخول غير صالح. ابدأ من جديد من زر الدخول."],
-      server_error: ["DATUM had a problem", "The sign-in could not finish. Try again in a moment.", "حدثت مشكلة في DATUM. حاول مرة أخرى بعد لحظة."],
-      temporarily_unavailable: ["DATUM is busy", "The sign-in is not answering right now. Try again in a moment.", "تسجيل الدخول لا يستجيب الآن. حاول مرة أخرى بعد لحظة."],
-      unauthorized_client: ["This app cannot sign in", "It is not allowed to use DATUM sign-in.", "هذا التطبيق غير مسموح له بتسجيل الدخول عبر DATUM."],
-      unsupported_response_type: ["This app's sign-in is not supported", "Start again from the app's sign-in button.", "نوع تسجيل الدخول هذا غير مدعوم. ابدأ من جديد من زر الدخول."],
-      invalid_scope: ["This app asked for more than it may have", "Sign in again from the app.", "طلب التطبيق صلاحية أكبر من المسموح بها. سجّل الدخول مرة أخرى."],
-      login_required: ["Sign-in did not finish", "Start again from the app's sign-in button.", "لم يكتمل تسجيل الدخول. ابدأ من جديد من زر الدخول."],
-      consent_required: ["Sign-in needs your approval", "Start again and approve the app.", "يتطلب تسجيل الدخول موافقتك. ابدأ من جديد ووافق على التطبيق."]
+      access_denied: ["Sign-in cancelled", "Nothing was changed. Sign in again when you are ready.",
+        "تم إلغاء تسجيل الدخول", "لم يتغيّر شيء. سجّل الدخول متى أردت."],
+      invalid_request: ["That sign-in link was not valid", "Start again from the app.",
+        "رابط تسجيل الدخول غير صالح", "ابدأ من جديد من التطبيق."],
+      server_error: ["DATUM had a problem", "The sign-in could not finish. Try again in a moment.",
+        "حدثت مشكلة في DATUM", "لم يكتمل تسجيل الدخول. حاول مرة أخرى بعد لحظة."],
+      temporarily_unavailable: ["DATUM is busy", "Sign-in is not answering right now. Try again in a moment.",
+        "DATUM مشغول الآن", "تسجيل الدخول لا يستجيب الآن. حاول مرة أخرى بعد لحظة."],
+      unauthorized_client: ["This app cannot sign in", "It is not allowed to use DATUM sign-in.",
+        "هذا التطبيق غير مسموح له بتسجيل الدخول", "لا يُسمح له باستخدام تسجيل الدخول عبر DATUM."],
+      unsupported_response_type: ["This app's sign-in is not supported", "Start again from the app.",
+        "نوع تسجيل الدخول هذا غير مدعوم", "ابدأ من جديد من التطبيق."],
+      invalid_scope: ["This app asked for more than it may have", "Sign in again from the app.",
+        "طلب التطبيق صلاحية أكبر من المسموح بها", "سجّل الدخول مرة أخرى من التطبيق."],
+      login_required: ["Sign-in did not finish", "Start again from the app.",
+        "لم يكتمل تسجيل الدخول", "ابدأ من جديد من التطبيق."],
+      consent_required: ["Sign-in needs your approval", "Start again and approve the app.",
+        "يتطلب تسجيل الدخول موافقتك", "ابدأ من جديد ووافق على التطبيق."]
     };
     if (got.error) {
-      var kr = REASON[got.error] || ["Sign-in was not completed", "DATUM did not finish the sign-in: " + got.error.replace(/_/g, " ") + ".", "لم يكتمل تسجيل الدخول: " + got.error.replace(/_/g, " ") + "."];
-      show(kr[0], kr[1], kr[2], got.error_description || got.error);
+      var kr = REASON[got.error] || ["Sign-in did not finish", "DATUM did not finish the sign-in.",
+        "لم يكتمل تسجيل الدخول", "لم يُكمل DATUM عملية تسجيل الدخول."];
+      show(kr[0], kr[1], kr[2], kr[3], got.error_description || got.error);
       return;
     }
     if (!got.code) {
-      show("Nothing to finish", "This page completes a sign-in. Open it from the app's sign-in button.", "هذه الصفحة تُكمل عملية تسجيل الدخول. افتحها من زر الدخول في التطبيق.");
+      show("Nothing to finish", "This page completes a sign-in. Open it from the app.",
+           "لا يوجد ما يُكمل", "هذه الصفحة تُكمل عملية تسجيل الدخول. افتحها من زر الدخول في التطبيق.");
       return;
     }
     D.finish(got).then(function (r) {
       if (r && r.ok) {
-        show("You are signed in", r.email ? ("Signed in as " + r.email + ".") : "Signed in.", r.email ? ("تم تسجيل الدخول باسم " + r.email + ".") : "تم تسجيل الدخول.");
+        show("You are signed in", r.email ? ("Signed in as " + r.email + ".") : "Signed in.",
+             "تم تسجيل الدخول", r.email ? ("تم تسجيل الدخول باسم " + r.email + ".") : "تم تسجيل الدخول.");
         el.b.hidden = true;
         setTimeout(function () { location.replace(safeNext(r.next)); }, 350);
         return;
       }
+      /* One plain sentence and one way out. The reason a person sees is never a code: a sign-in that did
+         not finish is the same sentence whatever went wrong underneath, and the code is kept small at the
+         bottom behind تفاصيل for support. */
       var map = {
-        no_verifier: ["This browser lost the attempt", "Start again from the app.", "فقد المتصفح المحاولة. ابدأ من جديد من التطبيق."],
-        state_mismatch: ["That attempt did not match", "Start again from the app.", "لم تعد المحاولة مطابقة. ابدأ من جديد من التطبيق."],
-        unknown_origin: ["This address cannot sign in", "Open the app on its main address and sign in from there.", "هذا العنوان غير مسموح له بتسجيل الدخول. افتح التطبيق من عنوانه الأساسي."],
-        network: ["Could not reach DATUM", "Check the connection and start the sign-in again.", "تعذّر الوصول إلى DATUM. تحقّق من الاتصال وحاول مرة أخرى."],
-        no_code: ["Nothing to finish", "This page completes a sign-in. Open it from the app's sign-in button.", "هذه الصفحة تُكمل عملية تسجيل الدخول. افتحها من زر الدخول في التطبيق."]
+        no_verifier: ["Sign-in did not finish", "Start again from the app.",
+          "لم يكتمل تسجيل الدخول", "ابدأ من جديد من التطبيق."],
+        state_mismatch: ["Sign-in did not finish", "Start again from the app.",
+          "لم يكتمل تسجيل الدخول", "ابدأ من جديد من التطبيق."],
+        unknown_origin: ["This address cannot sign in", "Open the app on its main address and sign in from there.",
+          "هذا العنوان غير مسموح له بتسجيل الدخول", "افتح التطبيق من عنوانه الأساسي وسجّل الدخول من هناك."],
+        network: ["Could not reach DATUM", "Check the connection and start the sign-in again.",
+          "تعذّر الوصول إلى DATUM", "تحقّق من الاتصال وابدأ تسجيل الدخول مرة أخرى."],
+        no_code: ["Nothing to finish", "This page completes a sign-in. Open it from the app.",
+          "لا يوجد ما يُكمل", "هذه الصفحة تُكمل عملية تسجيل الدخول. افتحها من زر الدخول في التطبيق."]
       };
-      var k = map[r && r.error] || ["Sign-in did not finish", "DATUM could not complete the sign-in. Try again from the app.", "لم يكتمل تسجيل الدخول. حاول مرة أخرى من التطبيق."];
-      show(k[0], k[1], k[2], (r && (r.description || r.error)) || "");
+      var k = map[r && r.error] || ["Sign-in did not finish", "Try again from the app.",
+        "لم يكتمل تسجيل الدخول", "حاول مرة أخرى من التطبيق."];
+      show(k[0], k[1], k[2], k[3], (r && (r.description || r.error)) || "");
     });
   });
 })();
