@@ -4,7 +4,7 @@ name: site deploy
 # at a workflow for. Nothing owned the tree, and a stale OAuth handler (/datum-oauth.v1.js) stayed
 # served on an origin whose page had stopped asking for it. This is the deploy path now.
 #
-# What it proves, in tools/site-gate.py: /api/health answers as data (a static-only deploy silently
+# What it proves, in the shared tools/site-gate.py from aethon-desktop: /api/health answers as data (a static-only deploy silently
 # drops web/functions and every /api route starts returning the app page - that happened on 9 Dec),
 # /auth/ loads the canonical handler, /datum-oauth.v1.js does not serve the old handler, and the served
 # document is web/public/index.html by sha256.
@@ -30,6 +30,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # The gate is shared, not copied: one reader for the whole fleet, maintained in aethon-desktop
+      # (tools/site-gate.py, documented in tools/SITE-GATE.md with the per-project table). A copy here
+      # would be the second tree problem in miniature.
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          path: shared
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -56,4 +63,4 @@ jobs:
           npx --yes wrangler@3 pages deploy public --project-name=aethon-eon --branch=main --commit-dirty=true
       - name: Read the host back
         shell: bash
-        run: python3 tools/site-gate.py
+        run: python3 shared/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html
