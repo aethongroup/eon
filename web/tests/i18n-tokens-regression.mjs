@@ -3,7 +3,14 @@
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const D = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'i18n');
 const load = c => { const w = { EONTR: {} }; new Function('window', fs.readFileSync(path.join(D, c + '.js'), 'utf8'))(w); return w.EONTR[c]; };
-const tok = s => { const t = []; for (const re of [/\{[^}]*\}/g, /%(?:\d+\$)?[sdif]/g, /<\/?[a-z][^>]*>/gi, /https?:\/\/[^\s"')]+/g, /`[^`]*`/g, /EONP|EON|DATUM/g, /(?<![A-Za-z])(?:API|JSON|HTTPS|Ed25519|P-256)(?![A-Za-z])/g]) t.push(...(s.match(re) || [])); return t; };
+/* Two conventions the tokens have to understand, or a correct translation reads as a defect:
+   1. a counted noun names the match group it replaces - "{n2:members}" is {1} in the English key;
+   2. a pack that counts a noun four ways writes the forms pipe-separated in one value, and the {n} inside them
+      is our count placeholder, not part of the text. */
+const norm = s => String(s)
+  .replace(/\{n(\d):[^}]*\}/g, (_, g) => '{' + (+g - 1) + '}')
+  .split('|').map(x => x.replace(/\{n\}/g, '')).join(' ');
+const tok = s => { const t = []; const n = norm(s); for (const re of [/\{[^}]*\}/g, /%(?:\d+\$)?[sdif]/g, /<\/?[a-z][^>]*>/gi, /https?:\/\/[^\s"')]+/g, /`[^`]*`/g, /EONP|EON|DATUM/g, /(?<![A-Za-z])(?:API|JSON|HTTPS|Ed25519|P-256)(?![A-Za-z])/g]) t.push(...(n.match(re) || [])); return t; };
 const cnt = a => a.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
 /* The reference is the keys the app asks for, not the key set of the other packs. Packs are copies, the app
    is the truth: a parity check that measures copies against copies agrees happily while every one of them is
@@ -25,7 +32,10 @@ for (const f of fs.readdirSync(D)) {
   if (fresh.length) gaps.push(c + ':' + fresh.length + ' (' + fresh.slice(0, 3).join(' / ') + ')');
   /* A pack must not carry strings the app never asks for: a dead key is a translation nobody will ever see. */
   for (const k of Object.keys(d)) if (!ASKED.has(k)) dead.push(c + ' | ' + k.slice(0, 40));
-  for (const [k, v] of Object.entries(d)) { n++; const A = cnt(tok(k)), B = cnt(tok(v));
+  for (const [k, v] of Object.entries(d)) { n++;
+    /* the protocol name is the same in every language, so its value is the name rather than a translation */
+    if (k === 'eonp') { if (v !== 'EONP') bad.push(c + ' | eonp | value is ' + JSON.stringify(v) + ', not EONP'); continue; }
+    const A = cnt(tok(k)), B = cnt(tok(v));
     for (const x of new Set([...Object.keys(A), ...Object.keys(B)])) if (A[x] !== B[x]) bad.push(c + ' | ' + k.slice(0, 40) + ' | ' + x); }
 }
 const PROTO = /API|JSON|HTTPS|Ed25519|P-256/g; const glue = [];
