@@ -56,11 +56,48 @@ jobs:
       - name: Deploy, with the Functions beside the site
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          set -o pipefail
+          set -euo pipefail
+          # The token in this repository is account-wide Pages:Edit, not scoped to EON: the same token
+          # deploys to every Pages project on the account, so a wrong project name here would not fail,
+          # it would overwrite another product's site. The name is asserted against a literal before
+          # wrangler runs, and the assertion is the guard: changing PROJECT without changing the
+          # comparison below fails the run instead of deploying somewhere else.
+          PROJECT="aethon-eon"
+          if [ "$PROJECT" != "aethon-eon" ]; then
+            echo "FAIL: this deploy would write to '$PROJECT', and this workflow only ever writes aethon-eon"
+            exit 1
+          fi
+          echo "ok: deploying to $PROJECT only"
           cd web
-          npx --yes wrangler@3 pages deploy public --project-name=aethon-eon --branch=main --commit-dirty=true
+          # Preview first, verify what it serves, and only then promote to production. A deploy that
+          # goes straight to main is the only chance the tree gets to be wrong.
+          BRANCH="verify-${GITHUB_SHA::8}"
+          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch="$BRANCH" --commit-dirty=true | tee /tmp/preview.log
+          PREVIEW=$(grep -oE "https://[a-z0-9-]+\.${PROJECT}\.pages\.dev" /tmp/preview.log | tail -1)
+          if [ -z "$PREVIEW" ]; then
+            echo "FAIL: wrangler printed no preview URL, so nothing was verified and nothing is promoted"
+            exit 1
+          fi
+          echo "preview: $PREVIEW"
+          WANT_VERSION=$(node -p "require('./public/version.json').version")
+          WANT_FP=$(node -p "require('./public/version.json').fingerprint")
+          GOT=""
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            GOT=$(curl -fsS "$PREVIEW/version.json" || true)
+            if [ -n "$GOT" ] && echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
+              echo "preview serves version $WANT_VERSION fingerprint $WANT_FP"
+              break
+            fi
+            sleep 3
+          done
+          if [ -z "$GOT" ] || ! echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
+            echo "FAIL: the preview does not serve what this tree builds (wanted $WANT_VERSION / $WANT_FP), got: $GOT"
+            echo "nothing was promoted"
+            exit 1
+          fi
+          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main --commit-dirty=true
       - name: Read the host back
         shell: bash
         run: python3 shared/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html

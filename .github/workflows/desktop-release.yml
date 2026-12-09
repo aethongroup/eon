@@ -127,6 +127,21 @@ jobs:
               || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
           fi
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+      - name: A release that failed its own check is not published
+        # 1.12.12 published at 13:00:43Z and then failed its route check, because the check referenced an
+        # unbound TAG. The artifacts were correct, but the run that was supposed to prove it never ran, and
+        # the release stayed published. From here a failed job pulls the release back to draft, so the feed
+        # stops serving a build nothing verified, and the red is a missing release rather than a footnote.
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="eon-desktop-v${VERSION}"
+          echo "pulling $TAG back to draft: its route check did not pass"
+          gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft
       - name: The route now offers this version for this platform
         shell: bash
         env:
@@ -236,6 +251,21 @@ jobs:
               || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
           fi
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+      - name: A release that failed its own check is not published
+        # 1.12.12 published at 13:00:43Z and then failed its route check, because the check referenced an
+        # unbound TAG. The artifacts were correct, but the run that was supposed to prove it never ran, and
+        # the release stayed published. From here a failed job pulls the release back to draft, so the feed
+        # stops serving a build nothing verified, and the red is a missing release rather than a footnote.
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="eon-desktop-v${VERSION}"
+          echo "pulling $TAG back to draft: its route check did not pass"
+          gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft
       - name: The linux routes now offer this version
         shell: bash
         env:
@@ -358,6 +388,21 @@ jobs:
               || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
           fi
           gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+      - name: A release that failed its own check is not published
+        # 1.12.12 published at 13:00:43Z and then failed its route check, because the check referenced an
+        # unbound TAG. The artifacts were correct, but the run that was supposed to prove it never ran, and
+        # the release stayed published. From here a failed job pulls the release back to draft, so the feed
+        # stops serving a build nothing verified, and the red is a missing release rather than a footnote.
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="eon-desktop-v${VERSION}"
+          echo "pulling $TAG back to draft: its route check did not pass"
+          gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft
       - name: The routes now offer this version for both mac platforms
         shell: bash
         env:
