@@ -30,7 +30,11 @@ const split = (v) => { const m = String(v || '').match(/^([0-9]+\.[0-9]+)(?:-([0
 async function read() {
   const html = (await get(base + '/')) || '';
   const page = { id: (html.match(/<meta name="build" content="([^"]*)">/)?.[1] || ''), fp: (html.match(/<meta name="fingerprint" content="([^"]*)">/)?.[1] || '') };
-  const health = JSON.parse((await get(base + '/api/health')) || '{}');
+  /* A Function that answers with the site's HTML is the fail-open shape: Pages serves the shell for a path
+     it has no Function for, with a 200. Parsed rather than assumed, and a body that is not JSON leaves
+     health empty so the run fails on a missing build id instead of throwing. */
+  let health = {};
+  try { health = JSON.parse((await get(base + '/api/health')) || '{}'); } catch { health = {}; }
   const sw = split(((await get(base + '/sw.js')) || '').match(/eon-([0-9]+\.[0-9]+-[0-9a-f]{6,})/)?.[1]);
   /* /version.json is the machine-readable stamp. A 200 that carries HTML - the site's fallback page - is the
      worst answer a drift check can get: a hit that reads nothing. So it is parsed, and a body that is not JSON
@@ -41,14 +45,25 @@ async function read() {
   const vjson = { isJson: !!versionJson, bytes: versionRaw.length,
     id: String((versionJson && versionJson.build) || ''), fp: String((versionJson && versionJson.fingerprint) || ''),
     product: String((versionJson && versionJson.product) || ''), version: String((versionJson && versionJson.version) || '') };
-  return { page, health: { id: String(health.build || ''), version: String(health.version || '') }, sw, vjson };
+  /* The deploy trap this exists for: wrangler looks for ./functions relative to the directory it is run
+     from, so a deploy started at the repository root uploads the static files with no Functions bundle and
+     the site then answers every /api/* path with the shell and a 200. That is a site that looks alive and
+     returns HTML to every API call. One known Function is read here and must be JSON and must not be the
+     shell, so a wrong-directory deploy fails this check instead of passing it. */
+  const apiRaw = (await get(base + '/api/version')) || '';
+  let apiJson = null;
+  try { apiJson = JSON.parse(apiRaw); } catch { apiJson = null; }
+  const api = { isJson: !!apiJson, isShell: /<!doctype html|<meta name="build"|<html/i.test(apiRaw),
+    id: String((apiJson && (apiJson.version || apiJson.build)) || ''), bytes: apiRaw.length };
+  return { page, health: { id: String(health.build || ''), version: String(health.version || '') }, sw, vjson, api };
 }
 
 const deadline = Date.now() + waitFor * 1000;
 let last = null, ok = false;
 while (Date.now() < deadline) {
   last = await read();
-  ok = last.page.id === want && last.health.id === want && last.sw.id === want &&
+  ok = !last.api.isShell && last.api.isJson &&
+       last.page.id === want && last.health.id === want && last.sw.id === want &&
        last.vjson.isJson && last.vjson.id === want && last.vjson.fp === last.page.fp &&
        last.vjson.product === 'eon' && last.vjson.version === wantProduct;
   if (ok) break;
@@ -60,6 +75,13 @@ console.log(`disk             build id ${want} (VERSION.json)`);
 console.log(line('served page', last.page.id, last.page.fp));
 console.log(line('served worker', last.sw.id, last.sw.fp, 'cache hash (includes index.html)'));
 console.log(line('build endpoint', last.health.id, ''));
+if (last.api.isShell) {
+  console.log(`  api endpoint     answered /api/version with the site's HTML (${last.api.bytes} bytes) - no Functions bundle was uploaded, so every API path is the shell`);
+} else if (!last.api.isJson) {
+  console.log(`  api endpoint     /api/version answered ${last.api.bytes} bytes that are not JSON`);
+} else {
+  console.log(`  api endpoint     JSON, reporting ${last.api.id || '(no version field)'}`);
+}
 if (!last.vjson.isJson) {
   console.log(`  version.json     answered with ${last.vjson.bytes} bytes of something that is not JSON`);
 } else {
