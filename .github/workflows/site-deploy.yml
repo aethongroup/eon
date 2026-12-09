@@ -100,4 +100,4 @@ jobs:
           npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main --commit-dirty=true
       - name: Read the host back
         shell: bash
-        run: python3 shared/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html
+        run: python3 shared/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html --stamp-meta
