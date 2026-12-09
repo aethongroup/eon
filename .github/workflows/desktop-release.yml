@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: both, win or mac
+        description: both (all three), win, mac or linux
         required: true
         default: both
 
@@ -121,6 +121,108 @@ jobs:
             echo "attempt $i: not yet"; sleep 20
           done
           echo "$feed"; echo "route still does not offer $VERSION for windows"; exit 1
+
+  linux:
+    if: ${{ inputs.platform == 'both' || inputs.platform == 'linux' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # The AppImage and the deb used to be built by hand on one machine, so a version bump left
+      # linux on the previous release while Windows and macOS moved, and the linux copy kept a feed
+      # host that dies with the account allowance. Built here, the next bump carries it too.
+      - name: Build
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx electron-builder --linux 2>&1 | tail -20
+          ls -l dist
+      - name: Prove the packaged app asks the live feed
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          EXPECTED="$VERSION" node -e '
+            const fs = require("fs"), path = require("path");
+            const asar = require("@electron/asar");
+            const cands = [];
+            for (const d of fs.readdirSync("dist")) {
+              const p1 = path.join("dist", d, "resources", "app.asar");
+              if (fs.existsSync(p1)) cands.push(p1);
+            }
+            if (!cands.length) { console.log("no packaged app.asar under dist"); process.exit(3); }
+            for (const file of cands) {
+              const src = asar.extractFile(file, "main.js").toString("utf8");
+              console.log("packaged asar:", file, "main.js bytes:", src.length);
+              const live = src.includes("datum-dl.pages.dev/version/eon/");
+              const dead = src.includes("datum-dl.aethongroup.workers.dev");
+              console.log("packaged main.js asks the static feed:", live, " asks the dead workers.dev host:", dead);
+              if (!live || dead) process.exit(4);
+              const pkg = JSON.parse(asar.extractFile(file, "package.json").toString("utf8"));
+              console.log("packaged version:", pkg.version);
+              if (pkg.version !== process.env.EXPECTED) process.exit(5);
+            }
+            console.log("packaged archives checked:", cands.length);
+          '
+          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://datum-dl.pages.dev/version/eon/linux")
+          echo "feed HTTP $code"; cat /tmp/feed.json; echo
+          test "$code" = "200"
+      - name: Sidecar
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          cd dist
+          for f in *; do
+            case "$f" in
+              *.AppImage|*.deb) echo "$(sha256sum "$f" | cut -d' ' -f1)  $f" ;;
+            esac
+          done > "../EON-${VERSION}-linux.sha256"
+          cat "../EON-${VERSION}-linux.sha256"
+      - name: Add the artifacts to the release the feed serves
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="eon-desktop-v${VERSION}"
+          shopt -s nullglob
+          files=(desktop/dist/*.AppImage desktop/dist/*.deb "desktop/EON-${VERSION}-linux.sha256")
+          printf 'uploading to %s: %s\n' "$TAG" "${files[@]}"
+          # Create-if-missing, published not draft, race-tolerant: the three platform jobs start at
+          # once and any of them may be the first to need the tag.
+          if ! gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            gh release create "$TAG" --repo aethongroup/aethon-desktop \
+              --title "EON ${VERSION}" \
+              --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
+              || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
+          fi
+          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+      - name: The linux routes now offer this version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          for i in $(seq 1 30); do
+            ok=1
+            for os in linux linux-deb; do
+              feed=$(curl -s "https://datum-dl.pages.dev/version/eon/$os?refresh=1")
+              echo "--- $os"
+              echo "$feed"
+              echo "$feed" | grep -q "\"version\": \"$VERSION\"" || ok=0
+            done
+            [ "$ok" = "1" ] && { echo "both linux routes offer $VERSION"; exit 0; }
+            echo "attempt $i: not yet"; sleep 20
+          done
+          echo "$feed"; echo "the linux routes still do not offer $VERSION"; exit 1
 
   macos:
     if: ${{ inputs.platform == 'both' || inputs.platform == 'mac' }}
