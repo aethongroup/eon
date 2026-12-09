@@ -162,7 +162,9 @@ await page.evaluate(() => {
 });
 await new Promise((r) => setTimeout(r, 900));
 await page.evaluate(() => { location.hash = '#/'; });
-await new Promise((r) => setTimeout(r, 900));
+/* wait for the nav to paint rather than guess a delay: a fixed wait made this check flake (one red
+   run, one green run on the same build), and a check that fails for timing teaches people to ignore it */
+await page.waitForFunction(() => /Home/.test(document.body.innerText), { timeout: 6000 }).catch(() => {});
 const planted = await page.evaluate(() => ({
   text: document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 4000),
   marks: /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/.test(document.body.innerText)
