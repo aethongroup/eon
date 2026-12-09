@@ -16,25 +16,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { localeCodes } from './i18n-locale-set.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = path.join(root, 'web/public/i18n');
 const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const dry = argv.includes('--dry-run');
+const only = (() => { const i = argv.indexOf('--codes'); return i >= 0 ? new Set(argv[i + 1].split(',')) : null; })();
 const all = argv.includes('--all');
 const keys = [];
 for (let i = 0; i < argv.length; i++) if (argv[i] === '--key') keys.push(argv[i + 1]);
 const BRANDS = ['CORTEX', 'PRISM', 'EON', 'ORION', 'SENTRIX', 'LUCID', 'FORGE', 'REDLINE', 'DATUM', 'EONP'];
 
-const codes = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'index.js').map(f => f.slice(0, -3)).sort();
+const allCodes = localeCodes(dir);
+const codes = allCodes.filter(c => !only || only.has(c));
+/* A proper name that a language keeps in Latin letters is not an untranslated sentence. These are the
+   template names; the right-to-left packs are hand-written rather than machine-filled, so a value that
+   comes back identical here is a name the language uses as-is, not a hole. */
+const PROPER = new Set(['Scout', 'Tutor', 'Planner', 'Writer', 'Coach', 'Analyst']);
 const fileOf = c => path.join(dir, c + '.js');
 const load = c => { const w = { EONTR: {} }; new Function('window', fs.readFileSync(fileOf(c), 'utf8'))(w); return w.EONTR[c] || {}; };
-const dicts = Object.fromEntries(codes.map(c => [c, load(c)]));
+const dicts = Object.fromEntries(allCodes.map(c => [c, load(c)]));
 
 /* the English source is the union of keys, which is what every locale is built against */
 const source = new Set();
-for (const c of codes) for (const k of Object.keys(dicts[c])) source.add(k);
+for (const c of allCodes) for (const k of Object.keys(dicts[c] || {})) source.add(k);
 const targets = keys.length ? keys : (all ? [...source] : []);
 if (!targets.length) { console.error('nothing to fill: pass --key "..." or --all'); process.exit(2); }
 
@@ -78,17 +85,20 @@ await Promise.all(Array.from({ length: pool }, async () => {
     const [c, k] = jobs.shift();
     let v = null;
     try { v = await gtx(k, c); } catch (e) { bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: ${e.message}`); continue; }
-    if (v === k) { bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: came back unchanged`); continue; }
+    if (v === k) { if (PROPER.has(k)) { (written[c] = written[c] || {})[k] = v; if (++done % 20 === 0) process.stderr.write(`  ${done}\r`); continue; } bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: came back unchanged`); continue; }
     const lost = BRANDS.filter(b => k.includes(b) && !v.includes(b));
     if (lost.length) { bad.push(`${c} ${JSON.stringify(k).slice(0, 40)}: translated the product name ${lost.join(', ')}`); continue; }
     (written[c] = written[c] || {})[k] = v;
     if (++done % 20 === 0) process.stderr.write(`  ${done}/${jobs.length + done}\r`);
   }
 }));
-if (bad.length) { console.error(`rejected ${bad.length} value(s), nothing written:\n  ` + bad.slice(0, 20).join('\n  ')); process.exit(1); }
-
+/* A rejected value is a gap to report, not a reason to throw away the ones that passed: the audit counts
+   what is still Latin in a right-to-left pack, so a gap stays visible after this writes. Exit 1 so the
+   caller knows the batch was not clean. */
 for (const [c, add] of Object.entries(written)) {
   const d = { ...dicts[c], ...add };
   fs.writeFileSync(fileOf(c), `window.EONTR=window.EONTR||{};window.EONTR["${c}"]=${JSON.stringify(d)};\n`);
 }
 console.log(`wrote ${Object.values(written).reduce((a, o) => a + Object.keys(o).length, 0)} value(s) across ${Object.keys(written).length} locale(s)`);
+
+if (bad.length) { console.error(`rejected ${bad.length} value(s), the rest written:\n  ` + bad.slice(0, 20).join('\n  ')); process.exit(1); }

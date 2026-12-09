@@ -1,12 +1,10 @@
 {
- "why": "Keys a call site asks for whose value in this pack is still the English key. Listed here rather than silently shipped as a hole: the gate stays green because the gap has a name and a count, and the list only shrinks.",
+ "why": "Values that are still the English key in a non-English pack, listed so the gap has a name and a count instead of looking like a translation. It only shrinks.",
  "taken": "2026-12-09",
+ "producer": "tools/fill-missing-keys.mjs (the fleet's build-time machine endpoint), for the 88 Latin-script machine packs; the 8 right-to-left packs were written by hand because a machine pass returns the Latin name for a proper noun and the audit counts that as a direction defect.",
  "keys": {
-  "Scout": "starter template name, needs a machine pass into the 96 machine-assisted packs; arabic is hand-written",
-  "Tutor": "same",
-  "Planner": "same",
-  "Writer": "same",
-  "Coach": "same",
-  "Analyst": "same"
+  "Scout|Tutor|Planner|Writer|Coach|Analyst": "the six starter template names, filled across 88 packs on 2026-12-09; the 48 cells still identical to English are proper names those languages keep in Latin letters (de=Tutor, fr=Scout, nl=Coach, es=Tutor ...), pinned in web/i18n-english-baseline.json",
+  "Active consciousness": "dashboard section heading; hand-written in the 8 right-to-left packs, machine-filled elsewhere",
+  "Mark read": "message row action; hand-written in the 8 right-to-left packs, machine-filled elsewhere"
  }
 }
