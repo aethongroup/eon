@@ -17,6 +17,7 @@
  *   a language file is missing a key another language file carries
  * Reports, and does not fail, when:
  *   the Arabic pack carries a key no call site and no data table asks for (the dead set, kept countable)
+ *   two keys in a pack differ only by case and carry different values (one word, two translations)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,17 +124,52 @@ const unused = arKeys.filter(k => {
   return !askedLower.has(n) && !allSrcLower.includes(n);
 });
 
+/* case collisions: two keys in one pack that differ only by case and carry different values. That is one
+   English word with two translations in the same language, and which one a screen shows depends on the casing
+   of the literal the call site happened to use - L and T match the key exactly, while stT tries the exact key,
+   then its uppercase, and then invents a label out of the key itself, so a call site in the wrong case does not
+   fail, it gets a different word or an invented one. Case must never be the only thing separating two keys.
+
+   Counted and printed every run, never failed: on the day this was written it listed 35 packs out of 57 that a
+   hand-rolled reader could parse, and every pack the gate itself loads carries some. A gate that goes red on that
+   many packs on the day it is installed is switched off inside a week, and then it protects nothing. It shrinks
+   by deciding, pair by pair, whether the two keys are the same word (collapse the call sites to one key and
+   delete the other) or two different labels (make the keys visibly different). */
+const collisions = [];
+for (const c of codes) {
+  const p = packs[c] || {};
+  for (const k of Object.keys(p)) {
+    const up = k.toUpperCase();
+    if (up === k || !(up in p)) continue;
+    if (p[k] === p[up]) continue;   /* same value: a duplicate, not a collision */
+    /* two kinds, and only one of them is a translation problem. A value and its uppercase are the same word
+       written twice - harmless, and collapsing it is mechanical. Two values that differ beyond case are two
+       different words for one English key, and that needs a decision. */
+    const same = String(p[k]).toLowerCase() === String(p[up]).toLowerCase();
+    collisions.push({ c, lo: k, hi: up, loV: p[k], hiV: p[up], kind: same ? 'same-word' : 'two-words' });
+  }
+}
+const collisionLangs = [...new Set(collisions.map(x => x.c))];
+const twoWords = collisions.filter(x => x.kind === 'two-words');
+const sameWord = collisions.length - twoWords.length;
+
 const report = {
   asked: asked.size, arabicKeys: arKeys.length, languages: codes.length,
-  declared: declared.size, unused: unused.length, failures,
+  declared: declared.size, unused: unused.length, caseCollisions: collisions.length, caseTwoWords: twoWords.length, failures,
 };
 const quiet = process.argv.includes('--self-test');
 if (quiet) { /* the control below prints its own lines */ }
-else if (asJson) { console.log(JSON.stringify({ ...report, unusedKeys: unused }, null, 1)); }
+else if (asJson) { console.log(JSON.stringify({ ...report, unusedKeys: unused, caseKeys: collisions }, null, 1)); }
 else {
   console.log(`asked by call sites: ${report.asked}   arabic keys: ${report.arabicKeys}   languages: ${report.languages}   declared: ${report.declared}`);
   if (unused.length) console.log(`\nmirror: ${unused.length} key(s) in the arabic pack that no call site and no data table asks for`);
   for (const u of unused.slice(0, 12)) console.log('   ? ' + u);
+  if (collisions.length) {
+    console.log(`\ncase: ${collisions.length} key pair(s) in ${collisionLangs.length} language(s) differ only by case and carry different values`);
+    console.log(`      ${sameWord} are the same word in two casings (mechanical), ${twoWords.length} are two different words for one key (a decision)`);
+    console.log('      which one a screen shows depends on the casing of the literal its call site used - a report, not a failure');
+    for (const x of twoWords.slice(0, 12)) console.log(`   ${x.c}  '${x.lo}' = ${x.loV}   '${x.hi}' = ${x.hiV}`);
+  }
   if (failures.length) {
     console.log('');
     for (const f of failures) console.log(`FAIL ${f.check} (${f.count}): ${f.keys.join(' | ')}`);
