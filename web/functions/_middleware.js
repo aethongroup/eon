@@ -25,7 +25,8 @@ export async function onRequest(context) {
   /* Pages answers a real HTML page for /auth/ (the sign-in callback), so the rule is about the shell:
      a path that has its own document is served, a path that fell through to the app shell is not. */
   const { pathname } = new URL(context.request.url);
-  const ownDocument = pathname === '/' || pathname === '/index.html' || pathname === '/auth' || pathname === '/auth/';
+  const ownDocument = pathname === '/' || pathname === '/index.html' || pathname === '/auth' || pathname === '/auth/'
+    || pathname === '/404.html';
   if (!ownDocument) {
     return new Response(JSON.stringify({ ok: false, error: 'not_found', path: pathname }), {
       status: 404,

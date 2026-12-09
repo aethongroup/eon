@@ -54,10 +54,15 @@ It reads the page, the worker, the build endpoint and `/version.json`, and refus
 `/api/*` path answers with the shell instead of JSON. Judge a route by content type and body, never
 by status alone: a static host answers 200 with its own HTML for paths it does not have.
 
-## Known gap
+## Missing assets
 
 `_routes.json` excludes `/*.js`, `/*.png`, `/*.svg`, `/*.css`, `/*.mp4`, `/*.woff2`, `/*.txt` and
 `/i18n/*` from Functions, so a request for a **missing** asset with one of those extensions never
-reaches `_middleware.js` and Pages answers 200 with the whole document. Measured on 2026-12-09:
-`/nope-9f3a.js` returned 200, `text/html`, 25,348 bytes. The fix is a `public/404.html`, which Pages
-serves with a 404 for an asset miss; it ships with the next web release.
+reaches `_middleware.js`. Measured on 2026-12-09 before the fix: `/nope-9f3a.js` returned 200,
+`text/html`, 25,348 bytes - the whole document, which reads as healthy and is not.
+
+`public/404.html` is the answer for that case: Pages serves it, with a 404, for an asset miss. Paths
+that do reach the middleware keep their 404 JSON answer, and `/404.html` is listed as its own
+document there so a direct request serves the page rather than the JSON. The page is a single file
+with the site's palette, dark and light, English and Arabic, and it fits without scrolling from
+320x568 up.
