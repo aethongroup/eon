@@ -6,6 +6,9 @@ name: Tree check
 on:
   push:
   pull_request:
+  # on demand too: this check was unreachable except by a push, so when it raced the visibility change
+  # on 2026-12-10 there was no way to run it again and read the result without inventing a commit.
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
