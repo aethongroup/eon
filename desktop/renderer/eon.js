@@ -350,7 +350,7 @@ function ver(v,part){var p=v.split('.').map(Number);p[part]++;for(var i=part+1;i
 /* A lifecycle value is data - 'ACTIVE' is what the state machine stores - and a label is a pack key. They
    were the same string, so one word had two spellings in every pack and the spelling a screen showed
    depended on the casing the call site happened to use. Each state now has one key, named here once.
-   PAUSED keeps the key it already had: the app's health line reads it as a status word too. */
+   PAUSED keeps its existing translation key. */
 var STATEKEY={DRAFT:'state_draft',INITIALIZED:'state_initialized',VALIDATING:'state_validating',ACTIVE:'state_active',PAUSED:'PAUSED',QUARANTINED:'state_quarantined',EVOLVING:'state_evolving',ARCHIVED:'state_archived'};function stateKey(s){return STATEKEY[s]||s}
 /* ---------- ui helpers ---------- */
 function stPill(s){return '<span class="pill s-'+s+'">'+stT(stateKey(s))+'</span>'}
@@ -398,7 +398,6 @@ function loadOf(e){var d=new Date().toISOString().slice(0,10);return Math.min(10
 var BRAIN='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.2a4.8 4.8 0 1 0 4.8 4.8"/></svg>';
 function tagOf(k){k=String(k||'');if(/quarant|fail|denied|block|reject|limit/i.test(k))return [T('WARN'),'warn'];if(/evol|propos|derive|spawn|sign|msg/i.test(k))return [T('TIP'),'tip'];if(/live|chat|think/i.test(k))return [T('LIVE'),'live'];return [T('INFO'),'info']}
 function ring(p,label,val){return '<div class="rg"><div class="ring" style="--p:'+p+'"><b>'+val+'</b></div><span>'+label+'</span></div>'}
-function pnl(name,state,ok){return '<div class="pn"><span class="dot '+(ok?'ok':'off')+'"></span><b>'+name+'</b><em>'+state+'</em></div>'}
 function swarm(){var n=[0,0,0,0,0,0,0],now=Date.now(),mx=1;DB.audit.forEach(function(a){var d=Math.floor((now-a.ts)/864e5);if(d>=0&&d<7)n[6-d]++});n.forEach(function(v){if(v>mx)mx=v});var pts=n.map(function(v,i){return (8+i*(264/6)).toFixed(1)+','+(58-v/mx*48).toFixed(1)}).join(' ');return '<svg class="swm" viewBox="0 0 280 66" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="var(--c1)" stroke-width="1.5"/>'+n.map(function(v,i){return '<circle cx="'+(8+i*(264/6)).toFixed(1)+'" cy="'+(58-v/mx*48).toFixed(1)+'" r="2.5" fill="var(--c1)"/>'}).join('')+'</svg>'}
 /* The hero carries the download for the device that is reading it, on EON's own /get route,
    so a phone can install without scrolling to the download card and without an account.
@@ -420,23 +419,18 @@ function callsLine(n,cap){n=Number(n)||0;cap=Number(cap)||0;
 function vHome(){
   var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
   var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+capOf(e)},0)||1;
-  var quar=es.filter(function(e){return e.lifecycle!=='ACTIVE'&&e.lifecycle!=='PAUSED'}).length;
   var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</b><small>'+esc(AT(a.t))+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.')+'</div>';
   var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.')+'</div>';
   var cards=es.slice(0,6).map(agentCard).join('');
-  var hasG=true;
-  var stV=es.length? (quar?L('ATTENTION'):(act?L('OPTIMAL'):L('PAUSED'))) : L('NO ENTITIES');
-  var stD=es.length? (quar?'warn':(act?'ok':'off')) : 'off';
-  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="chip"><i class="dot '+stD+'"></i><span class="stl">'+L('SYSTEM STATUS')+'</span><i class="stsep" aria-hidden="true">·</i><b>'+stV+'</b></span><span class="clk" id="clk">--:--</span></div>'+
+  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="clk" id="clk">--:--</span></div>'+
    '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · <bdi>'+RELEASE+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div>'+dlHero()+'</div>'+
    '<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('pulse')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('mem')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('msg')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div></div>'+
-   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Active entities')+'</h3>'+(act?'<span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span>':'<span class="live"><i class="dot off"></i>'+L('NONE ACTIVE')+'</span>')+'</div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'+starterCards())+
+   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Entities')+'</h3></div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'+starterCards())+
    '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network')+'</a></div>'+
-   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Live intelligence feed')+'</h3>'+(DB.audit.length?'<span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span>':'<span class="live"><i class="dot off"></i>'+L('IDLE')+'</span>')+'</div>'+feed+'</div>'+
+   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Audit')+'</h3></div><p class="mu sm" style="margin:0 0 8px">'+L('Entities')+': '+[L('Lifecycle'),L('Permissions'),L('Memory')].join(lang==='ar'?'، ':', ')+'</p>'+feed+'</div>'+
    '<div class="card"><h3 aria-level="2">'+L('System monitor')+'</h3><div class="rings">'+ring(Math.min(100,Math.round(calls/cap*100)),L('Brain calls'),Math.min(100,Math.round(calls/cap*100))+'%')+ring(es.length?Math.round(act/es.length*100):0,L('Active'),act+'/'+es.length)+ring(Math.min(100,mems*5),L('Memory'),mems)+'</div></div>'+
    dlCard()+'<div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+'<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+
    '</div><div class="dh-c"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3><a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a></div>'+
-   '<div class="card"><h3 aria-level="2">'+L('Core status')+'</h3><div class="pns">'+pnl(L('Brain'),L('EON AI')+' · '+L('online'),true)+pnl(L('Sync'),tok()?L('account'):L('device only'),!!tok())+pnl(L('Signing'),'Ed25519',true)+pnl(L('Governance'),L('human approval'),true)+pnl(L('Marketplace'),L('not built'),false)+pnl(L('Tools'),L('not built'),false)+'</div></div>'+
    acct()+'</div></div>'
 }
 function acct(){
