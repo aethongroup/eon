@@ -9,6 +9,11 @@ name: site deploy
 # /auth/ loads the canonical handler, /datum-oauth.v1.js does not serve the old handler, and the served
 # document is web/public/index.html by sha256.
 on:
+  # A push to main is the deploy. The path had a working workflow that nobody used, so a person
+  # typed a wrangler command from a directory of their choosing instead; one of those took
+  # production backwards on 2026-12-10. Nothing to remember, nothing to choose.
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       note:
@@ -30,6 +35,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # origin/main has to be present: the guard below asks whether the commit being deployed is on it.
+          fetch-depth: 0
       # The gates are shared, not copied: one reader for the whole fleet, maintained in aethon-desktop
       # (tools/site-gate.py, documented in tools/SITE-GATE.md with the per-project table). A copy here
       # would be the second tree problem in miniature.
@@ -42,7 +50,7 @@ jobs:
           # The full 40-character sha: actions/checkout passes `ref` to `git fetch` as a ref name, so the
           # short form a3790aca was fetched as a branch called a3790aca and the step failed on its first
           # real run. A commit id has to be the whole id.
-          ref: a3790aca7fa3d6271e3a09a4d4d27b68af61045c
+          ref: a6d04c85e84fdb8feb7d64e0a8d607e42987d757
           path: pinned
       - uses: actions/setup-node@v4
         with:
@@ -60,6 +68,13 @@ jobs:
             exit 1
           fi
           echo "ok: no datum-oauth.v1.js in web/public"
+      - name: The tree is this repo's tree, at a commit that is on the remote
+        shell: bash
+        run: |
+          # The check that a diff against the live page cannot make: this directory is aethongroup/eon's
+          # web/public, at a commit on origin/main, carrying the version.json this repository commits.
+          git fetch --no-tags --quiet origin main
+          node pinned/tools/release/deploy-guard.mjs --project aethon-eon --dir web/public --stamp "$GITHUB_SHA"
       - name: Deploy, with the Functions beside the site
         shell: bash
         env:

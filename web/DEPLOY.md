@@ -22,18 +22,33 @@ disk, the fingerprint cannot without hashing the disk the same way.
 
 ## Publishing
 
-Run it from `web/`, not from the repository root:
+The deploy path is the `site deploy` workflow in this repository (`.github/workflows/site-deploy.yml`).
+It runs on every push to `main` and on demand (Actions -> site deploy -> Run workflow), and it does
+the whole sequence itself:
+
+1. refuses if `web/public/datum-oauth.v1.js` is in the tree, or if `PROJECT` is anything but `aethon-eon`;
+2. runs the shared `tools/release/deploy-guard.mjs` from aethon-desktop, which refuses unless this
+   tree is `aethongroup/eon`'s `web/public` at a commit that is on `origin/main`, carrying the same
+   `version.json` the repository commits;
+3. deploys a preview, reads `/version.json` back, and refuses to promote unless the preview serves the
+   version and fingerprint this tree names;
+4. promotes to `main`, then reads the host back: `/api/health` as JSON, `/auth/` on the canonical
+   handler, no stale `/datum-oauth.v1.js`, and the served document by sha256.
+
+A hand deploy is not the path. On 2026-12-10 one was made from a directory in another product's
+repository because it looked identical to the live page apart from build stamps; it was three
+releases old and it took production backwards. If a hand deploy is ever unavoidable, the tree still
+has to be this one, and it still has to be stamped with a commit that exists here:
 
 ```
+node tools/release/deploy-guard.mjs --project aethon-eon --dir <eon>/web/public --stamp <sha>
 cd web
-npx wrangler pages deploy public --project-name=aethon-eon --branch=main
+npx wrangler pages deploy public --project-name=aethon-eon --branch=main --commit-hash <sha>
 ```
 
-From the repository root the same command uploads the static files **with no Functions bundle**, and
-every `/api/*` path then answers the app shell with a 200 - which reads as healthy and is not. That
-mistake has been made once; it is the reason this paragraph exists.
+(the guard lives in aethon-desktop, the shared release tooling repository.)
 
-Deploy a commit, not a working tree. Before deploying:
+Before any deploy, the tree must be stamped:
 
 ```
 git status --short web/public web/functions     # must be empty
