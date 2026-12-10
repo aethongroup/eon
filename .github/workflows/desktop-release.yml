@@ -50,6 +50,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Fetch the shared uninstall cleanup, pinned to a commit
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          # One copy of the macro, in aethon-desktop, pinned by commit so this build cannot pick up a
+          # different file from main between runs. electron-builder includes build/installer.nsh, and
+          # that file includes this one; a build without it fails rather than shipping a folder that
+          # an uninstall leaves behind.
+          PIN=db1a6c83
+          URL="https://raw.githubusercontent.com/aethongroup/aethon-desktop/$PIN/tools/release/nsis/uninstall-cleanup.nsh"
+          curl -fsSL "$URL" -o build/uninstall-cleanup.nsh
+          grep -q 'macro datumUninstallCleanup' build/uninstall-cleanup.nsh || { echo 'FAIL: the fetched file does not define datumUninstallCleanup, so the uninstaller would have no cleanup'; exit 1; }
+          echo "uninstall cleanup pinned at $PIN: $(wc -c < build/uninstall-cleanup.nsh) bytes"
+
       - name: Build
         shell: bash
         working-directory: desktop
