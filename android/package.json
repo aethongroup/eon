@@ -1,6 +1,6 @@
 {
   "name": "eon-android",
-  "version": "1.12.15",
+  "version": "1.12.16",
   "private": true,
   "description": "EON Android app: bundled local app, no website loaded.",
   "dependencies": {
