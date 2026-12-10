@@ -508,5 +508,8 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
  .pg:has(.composer)~.ft{left:230px;right:0;bottom:var(--kb)}
  [dir=rtl] .pg:has(.composer)~.ft{left:0;right:230px}
  .pg:has(.composer) .chat{max-height:calc(100dvh - var(--ch) - var(--fh) - 40px - var(--kb))}
+ /* 88% of a 1,300px column is a 1,140px line of text: readable width is the thing a transcript needs, so the
+    bubbles keep their 88% on a phone and cap at 720px where the column is wider than a reading column. */
+ .chat .m{max-width:min(720px,88%)}
  .toast{bottom:calc(var(--ch) + var(--fh) + var(--kb) + 16px)}
 }
