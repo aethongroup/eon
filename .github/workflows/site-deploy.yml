@@ -37,6 +37,14 @@ jobs:
         with:
           repository: aethongroup/aethon-desktop
           path: shared
+      # The API assertion is pinned rather than taken from whatever main holds today: this step decides
+      # whether a deploy is accepted, so the thing that decides it must be the thing that was read and
+      # agreed, not a file that can change under the run. a3790aca is where it was read from on 2026-12-10.
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          ref: a3790aca
+          path: pinned
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -98,6 +106,14 @@ jobs:
             exit 1
           fi
           npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main --commit-dirty=true
+      - name: The deployed site answers its API as data, not with its own page
+        shell: bash
+        run: |
+          # A Pages deploy that carries no Functions bundle answers /api/* with the app page: a 200, alive
+          # looking, wrong, and no error anywhere. This fails on a 5xx, a 404, a text/html content-type, or
+          # a body that opens like an HTML document, and it exits 3 rather than 0 when it cannot fetch
+          # itself, so a broken paste cannot look like a pass.
+          bash pinned/tools/release/assert-pages-api.sh "$SITE" /api/health --expect-json
       - name: Read the host back
         shell: bash
         run: python3 shared/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html --stamp-meta
