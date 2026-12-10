@@ -244,7 +244,7 @@ async function sync(pull){
   try{
     var changed=false,srv={};
     var r=await fetch('/api/sync',{headers:hdr()});if(r.status===401){syncState='auth';syncing=false;return}if(!r.ok)throw 0;
-    var d=await r.json();if(d&&d.session)setSess(Number(d.session.extra)||0,d.session.until||'');(d.items||[]).forEach(function(it){srv[it.k]=it});
+    var d=await r.json();(d.items||[]).forEach(function(it){srv[it.k]=it});
     Object.keys(srv).forEach(function(k){var it=srv[k];
       if(k.indexOf('e:')===0){var id=k.slice(2),loc=DB.entities[id],lu=loc?(loc.upd||0):(DB.tomb[id]||0);
         if(it.upd>lu){if(it.v==null){if(loc){delete DB.entities[id];delete SIGS[id];changed=true}DB.tomb[id]=it.upd}else{try{var e=JSON.parse(it.v);e.upd=it.upd;DB.entities[id]=e;delete DB.tomb[id];SIGS[id]=undefined;changed=true}catch(x){}}}}
@@ -284,30 +284,23 @@ async function verify(eid,text,sig){
 }
 /* ---------- brain ---------- */
 function gview(e){return {name:e.name,purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals,version:e.genome.version}}
+// Keep a server snapshot in memory only. A missing field is not a zero, and a snapshot
+// is not a promise: another caller can use the shared pool before the next request.
+var sharedCalls=null, quotaRequest=0;
 async function think(payload){payload.lang=lang;
+  var id=++quotaRequest;sharedCalls=null;
   var r;try{r=await fetch('/api/think',{method:'POST',headers:hdr(),body:JSON.stringify(payload)})}catch(e){throw new Error('network')}
   var d={};try{d=await r.json()}catch(e){}
+  var expiry=Date.parse(d.quota_valid_until);
+  if(id===quotaRequest&&Number.isSafeInteger(d.shared_remaining_today)&&d.shared_remaining_today>=0&&expiry>Date.now()){
+    sharedCalls={remaining:d.shared_remaining_today, expiry:expiry};
+  }
   if(!r.ok||!d.ok){if(d.error==='anon_limit'||d.error==='daily_limit')toast(d.error==='anon_limit'?L('Daily free limit reached on this network. Sign in for more.'):L('Daily account limit reached'));throw new Error(d.error||('http_'+r.status))}
-  if(typeof d.extra==='number')setSess(d.extra,d.until);
-  if(typeof d.cap==='number')setCap(d.cap);
   return d.out||{}
 }
-/* A demo session (docs/brain-session-allowance.md) raises the account wall for a fixed window and lapses on its own.
-   Two numbers bound a turn: the entity's own limit (a governance knob, 5 to 100) and the account cap the server
-   enforces, which already includes any open session. The smaller one is what the person can actually spend, so the
-   smaller one is what the line shows and what the gate checks. When the account cap was 100 and the entity's limit 30
-   the entity number always bound; now that the account cap is 14 it is the account that binds, and showing 30 while the
-   wall closes at 14 would leave the person reading "14 / 30" at the moment they are refused. */
-function sess(){var s=DB&&DB.session;if(!s||!s.until)return 0;if(Date.parse(s.until)<=Date.now())return 0;return Math.max(0,Number(s.extra)||0)}
-function setSess(extra,until){if(typeof extra!=='number')return;var next={extra:extra,until:until||''};
-  if(JSON.stringify(DB.session||{})===JSON.stringify(next))return;DB.session=next;save()}
-/* the server's effective cap, session included; 0 means "not known yet", and then the entity's own limit stands */
-function srvCap(){return Math.max(0,Number(DB&&DB.cap)||0)}
-function setCap(c){c=Number(c)||0;if(c<1)return;if(Number(DB.cap)===c)return;DB.cap=c;save()}
-function capOf(e){var c=srvCap();return c>0?Math.min(e.limits.daily_calls,c):e.limits.daily_calls}
 function budget(e){
   var day=new Date().toISOString().slice(0,10);if(!e.usage||e.usage.day!==day)e.usage={day:day,n:0};
-  return e.usage.n<capOf(e)
+  return e.usage.n<e.limits.daily_calls
 }
 function spend(e){budget(e);e.usage.n++}
 function memPick(e,n){return e.mem.slice(0,n).map(function(m){return {type:m.type,text:m.text}})}
@@ -394,10 +387,8 @@ function shell(inner,route){
 /* ---------- views ---------- */
 var ACC=['#5fe3f7','#38bdf8','#a5f3fc','#7dd3fc','#2dd4bf'];
 function accent(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return ACC[h%ACC.length]}
-function loadOf(e){var d=new Date().toISOString().slice(0,10);return Math.min(100,Math.round((e.usage&&e.usage.day===d?e.usage.n:0)/capOf(e)*100))}
 var BRAIN='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.2a4.8 4.8 0 1 0 4.8 4.8"/></svg>';
 function tagOf(k){k=String(k||'');if(/quarant|fail|denied|block|reject|limit/i.test(k))return [T('WARN'),'warn'];if(/evol|propos|derive|spawn|sign|msg/i.test(k))return [T('TIP'),'tip'];if(/live|chat|think/i.test(k))return [T('LIVE'),'live'];return [T('INFO'),'info']}
-function ring(p,label,val){return '<div class="rg"><div class="ring" style="--p:'+p+'"><b>'+val+'</b></div><span>'+label+'</span></div>'}
 function swarm(){var n=[0,0,0,0,0,0,0],now=Date.now(),mx=1;DB.audit.forEach(function(a){var d=Math.floor((now-a.ts)/864e5);if(d>=0&&d<7)n[6-d]++});n.forEach(function(v){if(v>mx)mx=v});var pts=n.map(function(v,i){return (8+i*(264/6)).toFixed(1)+','+(58-v/mx*48).toFixed(1)}).join(' ');return '<svg class="swm" viewBox="0 0 280 66" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="var(--c1)" stroke-width="1.5"/>'+n.map(function(v,i){return '<circle cx="'+(8+i*(264/6)).toFixed(1)+'" cy="'+(58-v/mx*48).toFixed(1)+'" r="2.5" fill="var(--c1)"/>'}).join('')+'</svg>'}
 /* The hero carries the download for the device that is reading it, on EON's own /get route,
    so a phone can install without scrolling to the download card and without an account.
@@ -410,15 +401,12 @@ function swarm(){var n=[0,0,0,0,0,0,0],now=Date.now(),mx=1;DB.audit.forEach(func
 function dlHero(){if(!/^https?:/.test(location.protocol)||isAnd()||/^(localhost|127\.)/.test(location.hostname))return '';var o=dlOS();var N={android:'Android',windows:'Windows',mac:'macOS (Apple silicon)',linux:'Linux'};if(!o)return '<a class="btn g" href="https://datumhq.pages.dev/install/eon/" style="text-decoration:none">'+L('No iOS build yet - see all platforms')+'</a>';return '<a class="btn g" href="/get?os='+o+'" style="text-decoration:none">'+L('Download for')+' '+N[o]+'</a>'}
 function dlOS(){var u=navigator.userAgent||'',pl=navigator.platform||'';if(/Android/i.test(u))return 'android';if(/iPhone|iPad|iPod/i.test(u))return '';if(/Win/i.test(pl)||/Windows/i.test(u))return 'windows';if(/Mac/i.test(pl))return 'mac';if(/Linux|X11/i.test(u+pl))return 'linux';return ''}
 function dlCard(){if(!/^https?:/.test(location.protocol)||isAnd()||/^(localhost|127\.)/.test(location.hostname))return '';var o=dlOS(),N={android:'Android',windows:'Windows',mac:'macOS (Apple silicon)',linux:'Linux'};var oth=[['android','Android'],['windows','Windows'],['mac','macOS (Apple silicon)'],['mac-intel','macOS (Intel)'],['linux','Linux (AppImage)'],['deb','Linux (.deb)']].filter(function(x){return x[0]!==o}).map(function(x){return '<a class="chip" href="/get?os='+x[0]+'" style="text-decoration:none;color:var(--c1)">'+x[1]+'</a>'}).join('');return '<div class="card" id="dlc"><h3 aria-level="2">'+L('Download the app')+'</h3>'+(o?'<a class="btn" href="/get?os='+o+'" style="text-decoration:none;display:block;text-align:center">'+L('Download for')+' '+N[o]+'</a>':'')+'<div class="mu sm" style="margin:8px 0 6px">'+L('Other systems')+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+oth+'</div><div class="mu sm" style="margin-top:8px">'+L('Always the latest release.')+'</div></div>'}
-/* Calls today shows used-of-cap in that order in both languages, and the Arabic noun agrees
-   with the cap (طلباً for 11-99, طلبات for 3-10, طلب واحد for one). */
-function callsLine(n,cap){n=Number(n)||0;cap=Number(cap)||0;
-  if(lang!=='ar')return L('Calls today')+': <span dir="ltr">'+n+' / '+cap+'</span>';
-  var unit = n===0?'طلب' : (cap===1?'طلب واحد' : (cap>=3&&cap<=10?'طلبات':'طلباً'));
-  return 'طلبات اليوم: <span dir="ltr">'+n+' / '+cap+'</span> '+unit;}
+function callsLine(){
+  if(!sharedCalls||sharedCalls.expiry<=Date.now())return '';
+  return '<div class="mu sm cnt">'+L('Calls left today: {n}').replace('{n}', '<bdi>'+sharedCalls.remaining+'</bdi>')+'</div>';
+}
 function vHome(){
   var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
-  var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+capOf(e)},0)||1;
   var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</b><small>'+esc(AT(a.t))+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.')+'</div>';
   var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.')+'</div>';
   var cards=es.slice(0,6).map(agentCard).join('');
@@ -428,7 +416,6 @@ function vHome(){
    '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Entities')+'</h3></div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'+starterCards())+
    '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network')+'</a></div>'+
    '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Audit')+'</h3></div><p class="mu sm" style="margin:0 0 8px">'+L('Entities')+': '+[L('Lifecycle'),L('Permissions'),L('Memory')].join(lang==='ar'?'، ':', ')+'</p>'+feed+'</div>'+
-   '<div class="card"><h3 aria-level="2">'+L('System monitor')+'</h3><div class="rings">'+ring(Math.min(100,Math.round(calls/cap*100)),L('Brain calls'),Math.min(100,Math.round(calls/cap*100))+'%')+ring(es.length?Math.round(act/es.length*100):0,L('Active'),act+'/'+es.length)+ring(Math.min(100,mems*5),L('Memory'),mems)+'</div></div>'+
    dlCard()+'<div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+'<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+
    '</div><div class="dh-c"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3><a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a></div>'+
    acct()+'</div></div>'
@@ -439,9 +426,8 @@ function acct(){
    '<div class="sm mu">'+L('Without an account your entities live only on this device and the brain has a small daily limit. Sign in to sync them to the cloud and get a higher limit.')+'</div><div class="row" style="margin-top:8px"><button class="btn" id="sgn">'+L('Sign in with DATUM')+'</button></div>')+'</div>'
 }
 function agentCard(e){
-  var ac=accent(e.id),ld=loadOf(e),tr=(e.traits&&e.traits[0])||(e.skills&&e.skills[0])||'entity';
+  var ac=accent(e.id),tr=(e.traits&&e.traits[0])||(e.skills&&e.skills[0])||'entity';
   return '<div class="ag" style="--ac:'+ac+'"><div class="agh"><span class="agi">'+BRAIN+(e.lifecycle==='ACTIVE'?'<i class="pu"></i>':'')+'</span><div class="agn"><b>'+esc(e.name)+'</b><small>'+esc(String(tr).toUpperCase())+'</small></div>'+stPill(e.lifecycle)+'</div>'+
-   '<div class="agl"><span>'+L('NEURAL LOAD')+'</span><span>'+ld+'%</span></div><div class="bar"><i style="width:'+Math.max(ld,2)+'%"></i></div>'+
    '<div class="agb"><a href="#/e/'+e.id+'" data-go="'+e.id+':chat">'+L('Chat')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':mem">'+L('Memory')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':aud">'+L('LOG')+'</a></div></div>'
 }
 function entCard(e){return agentCard(e)}
@@ -593,13 +579,13 @@ var tab='chat',busy=false;
 function vEntity(id){
   var e=DB.entities[id];if(!e)return '<div class="card">'+L('Not found')+'</div>';
   var TABS=[['chat',L('Chat')],['mem',L('Memory')],['gen',L('Genome')],['evo',L('Evolution')],['gov',L('Governance')],['aud',L('Audit')]];
-  var head='<div class="card ag" style="--ac:'+accent(e.id)+'"><div class="row"><h2 style="margin:0">'+esc(e.name)+'</h2><span class="sp"></span>'+stPill(e.lifecycle)+'</div><div class="mu sm desc" dir="auto" style="margin-top:4px">'+esc(e.purpose)+'</div><div class="mu sm" style="margin-top:6px">'+e.id+' · '+e.alg+' · '+e.fp+' · v'+e.genome.version+(e.parent&&DB.entities[e.parent]?' · '+L('from')+' <a href="#/e/'+e.parent+'" style="color:var(--c1)">'+esc(DB.entities[e.parent].name)+'</a>':'')+'</div><div class="agl" style="margin-top:10px"><span>'+L('NEURAL LOAD')+'</span><span>'+loadOf(e)+'%</span></div><div class="bar"><i style="width:'+Math.max(loadOf(e),2)+'%"></i></div></div>';
+  var head='<div class="card ag" style="--ac:'+accent(e.id)+'"><div class="row"><h2 style="margin:0">'+esc(e.name)+'</h2><span class="sp"></span>'+stPill(e.lifecycle)+'</div><div class="mu sm desc" dir="auto" style="margin-top:4px">'+esc(e.purpose)+'</div><div class="mu sm" style="margin-top:6px">'+e.id+' · '+e.alg+' · '+e.fp+' · v'+e.genome.version+(e.parent&&DB.entities[e.parent]?' · '+L('from')+' <a href="#/e/'+e.parent+'" style="color:var(--c1)">'+esc(DB.entities[e.parent].name)+'</a>':'')+'</div></div>';
   var tabs='<div class="tabs" role="tablist">'+TABS.map(function(t){return '<div class="tab '+(tab===t[0]?'on':'')+'" data-tab="'+t[0]+'" role="tab" tabindex="'+(tab===t[0]?'0':'-1')+'" aria-selected="'+(tab===t[0])+'">'+t[1]+'</div>'}).join('')+'</div>';
   var body='';
   if(tab==='chat'){
     var can=e.lifecycle==='ACTIVE';
     body='<div class="card"><div class="chat" id="chat">'+(e.chat.slice(-30).map(function(m){return '<div class="m '+(m.role==='user'?'u':'e')+'">'+esc(m.text)+'</div>'}).join('')||'<div class="mu sm">'+L('Say hello. It will remember what matters.')+'</div>')+'</div>'+
-     (can?'<div class="composer"><div class="mu sm cnt">'+callsLine(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0,capOf(e))+'</div><div class="row"><input id="cm" placeholder="'+L('Message or task...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.')+'</div>')+'</div>'
+     (can?'<div class="composer">'+callsLine()+'<div class="row"><input id="cm" placeholder="'+L('Message or task...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.')+'</div>')+'</div>'
   }
   if(tab==='mem'){
     var order=['semantic','episodic','procedural','working'];
@@ -643,7 +629,7 @@ function bindEntity(id){
   if(ch)pinChat(ch);
   if($('#cs')){var go=async function(){var v=$('#cm').value.trim();if(!v||busy)return;
     if(!budget(e)){audit(e.id,'limit','daily brain limit reached');save();toast(L('Daily limit reached for this entity'));return}
-    busy=true;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();
+    busy=true;sharedCalls=null;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();
     try{var o=await think({mode:'chat',genome:gview(e),memory:memPick(e,20),history:e.chat.slice(-9,-1).map(function(m){return {role:m.role,text:m.text}}),permissions:e.perms,message:v});
       var rep=String(o.reply||'...');e.chat.push({role:'entity',text:rep,ts:Date.now()});if(e.chat.length>80)e.chat.splice(0,e.chat.length-80);
       addMem(e,'episodic',L('Owner said: ')+v.slice(0,120));
@@ -656,6 +642,7 @@ function bindEntity(id){
          of its own turns. It gets the same plain line as our own account cap: "unreachable" reads like a glitch, and
          during a filmed session it would look like the entity broke rather than the account being out. */
       :(code==='account_allowance'||code==='brain_allowance')?L('Daily account limit reached')
+      :code==='account_quota_unavailable'?L('The call limit could not be checked, so nothing was sent. Try again in a moment.')
       :code==='brain_not_configured'?L('The brain is not set up on this build yet, so the entity cannot answer.')
       :(code==='network'||code==='Failed to fetch'||code==='Load failed')?L('No connection. Your message is saved; send it again when you are back online.')
       :L('My brain is unreachable right now. Try again in a moment.');

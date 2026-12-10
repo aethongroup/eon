@@ -1,3 +1,4 @@
+import { reserveBrainCall } from '../../_quota.js';
 import { RULES, profile, mem, cut, neutral, brain, brainStatus } from '../../_brain.js';
 import { readJson } from '../../_lib.js';
 import { rankMemories } from '../../_memory.js';
@@ -51,9 +52,11 @@ export async function onRequest({ request, env, params }) {
       if (row.n > LIMIT) return J({ error: 'daily_limit', limit: LIMIT }, 429);
       const g = { name: e.name, purpose: e.purpose, traits: e.traits, skills: e.skills, goals: e.goals, version: e.genome && e.genome.version };
       const prompt = `${RULES}\n${profile(g)}\nPermissions: {"read_data":true,"modify_data":false,"external_actions":false}. This message arrives through the EON developer API (stateless).\n${mem(rankMemories(e.mem || [], msg, 12))}\nA developer app says: <data kind="developer_message">${neutral(msg)}</data>\nReturn JSON: {"reply": your answer}`;
+      const quota = await reserveBrainCall(env);
+      if (quota.status !== 200) return J(quota.body, quota.status);
       let r; try { r = await brain(env, prompt); } catch (x) { r = { error: 'brain_error' }; }
       if (r.error) return J({ error: r.error }, brainStatus(r.error));
-      return J({ ok: true, entity: e.id, reply: String((r.out && r.out.reply) || '').slice(0, 3000), remaining_today: Math.max(0, LIMIT - Number(row.n)) });
+      return J({ ok: true, entity: e.id, reply: String((r.out && r.out.reply) || '').slice(0, 3000), remaining_today: Math.max(0, LIMIT - Number(row.n)), shared_remaining_today: quota.body.shared_remaining_today });
     }
   }
   return J({ error: 'not_found', routes: ['GET /api/v1/entities', 'GET /api/v1/entities/{id}', 'POST /api/v1/entities/{id}/chat'] }, 404);

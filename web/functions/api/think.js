@@ -1,7 +1,7 @@
 import { J, who, sha, sameOrigin, readJson } from '../_lib.js';
 import { rankMemories } from '../_memory.js';
 import { RULES, profile, mem, turns, cut, neutral, attr, brain, brainStatus, normalizeGenome, normalizeHistory, normalizePermissions } from '../_brain.js';
-import { brainCap, BRAIN_SESSION_MAX } from '../_cap.js';
+import { reserveBrainCall } from '../_quota.js';
 const LIMIT_USER = 150, LIMIT_ANON = 25;
 const MODES = new Set(['', 'chat', 'genesis', 'evolve', 'eonp']);
 
@@ -65,48 +65,17 @@ export async function onRequestPost({ request, env }) {
       try { env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10)).run().catch(() => {}); } catch (e) {}
     }
   }
-  /* The account's Workers AI free pool (10,000 neurons a day) is shared with three other DATUM products, so EON takes
-     a small fixed share and counts it BEFORE the request goes out. Without this, EON's calls could be the ones another
-     product gets refused for, and neither product would know why. A missing table must not take the brain down: the
-     per-entity limit still applies. */
-  /* 100 calls a day, from arithmetic rather than taste: one EON turn is roughly 1,000 input and 200 output tokens,
-     and gpt-oss-20b costs 18,182 neurons per million input and 27,273 per million output, so a turn is about 24
-     neurons. 100 turns is ~2,400 neurons, about a quarter of the shared 10,000-neuron Free pool, which leaves the
-     rest for almahdy-store, aethonforge and lucid-aethon. Raise it only with a measurement, not a guess. */
-  const ACCOUNT_CAP = brainCap(env);
+  const quota = await reserveBrainCall(env);
+  if (quota.status !== 200) return J(quota.body, quota.status);
   const day = new Date().toISOString().slice(0, 10);
-  /* A demo session raises the wall for a fixed window and expires on its own. It is a deliberate act by the operator
-     (one row in D1, see docs/brain-session-allowance.md), never a silent change to the cap: the product is filmed, and a take
-     that runs into the wall would advertise the limit instead of the entity. */
-  let sessionExtra = 0, sessionUntil = '';
-/* SQLite's datetime() writes "2026-12-08 02:31:38": UTC, but with no zone marker. Date.parse reads that as LOCAL
-     time, which in Cairo is two hours out and can make an open session look expired. Return real ISO UTC. */
-  const isoUtc = (v) => { const s = String(v || ''); return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? s.replace(' ', 'T') + 'Z' : s; };
-  
-  try {
-    const now = new Date().toISOString();
-    /* compare in JavaScript, not in SQL: a stored "2026-12-08 01:46" and a JS ISO "2026-12-08T01:46:10Z" sort
-       differently as strings, which is exactly how a session allowance silently fails to apply */
-    const rows = await env.DB.prepare('SELECT until, extra FROM brain_session_allowance').all();
-    const nowMs = Date.now();
-    (rows && rows.results ? rows.results : []).forEach((r) => {
-      if (Date.parse(r.until) > nowMs) { sessionExtra += Number(r.extra) || 0; if (r.until > sessionUntil) sessionUntil = r.until; }
-    });
-    /* A session can never lift the day above the ceiling the share was priced at, whatever row someone writes. */
-    sessionExtra = Math.min(sessionExtra, BRAIN_SESSION_MAX);
-  } catch (e) { /* no table yet: no session allowance */ }
-  try {
-    const row = await env.DB.prepare('INSERT INTO brain_account_usage(day, calls) VALUES(?1, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first();
-    if (row && Number(row.calls) > ACCOUNT_CAP + sessionExtra) return J({ error: 'account_allowance', cap: ACCOUNT_CAP + sessionExtra, extra: sessionExtra, until: isoUtc(sessionUntil) }, 429);
-  } catch (e) { /* no table yet: fall through, the per-entity cap still holds */ }
   const r = await brain(env, prompt);
   /* one row per outcome, so a day can be counted: how many calls, how many refused, and why */
   try {
     await env.DB.prepare('INSERT INTO brain_outcomes(day, provider, model, ok, code, ts) VALUES(?1, ?2, ?3, ?4, ?5, ?6)')
       .bind(day, 'chain', '', r.error ? 0 : 1, r.error || 'ok', new Date().toISOString()).run();
   } catch (e) {}
-  if (r.error) return J({ error: r.error }, r.error === 'brain_allowance' ? 429 : brainStatus(r.error));
+  if (r.error) return J({ error: r.error, ...quota.body }, r.error === 'brain_allowance' ? 429 : brainStatus(r.error));
   /* the effective cap travels with every answer so the app can show the number the account is actually allowed */
-  return J({ ok: true, out: r.out, cap: ACCOUNT_CAP + sessionExtra, extra: sessionExtra, until: isoUtc(sessionUntil) });
+  return J({ ok: true, out: r.out, ...quota.body });
 }
 export const onRequest = () => J({ error: 'method' }, 405);
