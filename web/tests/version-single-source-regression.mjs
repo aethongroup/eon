@@ -1,7 +1,10 @@
 /* One release number, one place: VERSION.json. Every copy in the tree must equal it, and a built
    artifact must carry it too. A test that compares two copies of the same stale number is not a test,
    which is how the Android versionName sat at 1.11.1 while everything else said 1.12.x. */
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readFloor } from '../../tools/version-floor.mjs';
 import { execFileSync } from 'node:child_process';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -22,9 +25,12 @@ has('android/android/app/build.gradle', `versionName "${product}"`, 'android ver
    stripping the dots (1.12.7 -> 1127) lands below installed codes and the phone refuses the update. */
 const [maj, min, pat] = product.split('.').map(Number);
 const code = Number(versionCode) || (maj * 10000 + min * 100 + pat);
-const floor = Number(readFileSync(root + 'tools/published-versioncode.txt', 'utf8').trim());
+/* The floor is one number per package, read by name. The fixture cases below prove this reader
+   cannot pass by reading nothing: a file whose first number belongs to another package, a file with
+   no line for this package, and a line with no number in it. */
+const { code: floor, why: floorWhy } = readFloor(root + 'tools/published-versioncode.txt');
 has('android/android/app/build.gradle', `versionCode ${code}`, 'android versionCode');
-if (!(code > floor)) fails.push(`versionCode ${code} is not greater than the last published ${floor}`);
+if (!(code > floor)) fails.push(`versionCode ${code} is not greater than ${floor} (${floorWhy})`);
 if (!/versionCode \d+/.test(read('android/android/app/build.gradle'))) fails.push('android versionCode missing');
 
 /* the built desktop artifact, when one has been built, must carry the same number */
@@ -54,3 +60,27 @@ if (apk) {
 
 if (fails.length) { fails.forEach(f => console.error(f)); process.exit(1); }
 console.log(`version single source: ${product} / build ${build} everywhere it is written`);
+
+/* --- the floor reader's own cases: it must read this package's line, and refuse to answer without one --- */
+const fixtureDir = mkdtempSync(join(tmpdir(), 'floor-'));
+const fixture = (name, body) => { const f = join(fixtureDir, name); writeFileSync(f, body); return f; };
+const cases = [
+  ['another package first, ours second',
+   '# header\ncom.other 99\ncom.aethon.eon 11216\n', 11216],
+  ['a bare general number and no line for us',
+   '# header\n500\n', 500],
+];
+for (const [what, body, want] of cases) {
+  try {
+    const got = readFloor(fixture('ok.txt', body)).code;
+    if (got !== want) fails.push(`floor reader: ${what} gave ${got}, wanted ${want}`);
+  } catch (e) { fails.push(`floor reader: ${what} threw ${e.message}`); }
+}
+for (const [what, body] of [
+  ['no line for this package and no general number', '# header\ncom.other 99\n'],
+  ['our line with no number', '# header\ncom.aethon.eon\n'],
+]) {
+  let threw = false;
+  try { readFloor(fixture('bad.txt', body)); } catch { threw = true; }
+  if (!threw) fails.push(`floor reader: ${what} returned a number instead of stopping`);
+}
