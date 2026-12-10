@@ -35,11 +35,14 @@ jobs:
       # would be the second tree problem in miniature.
       # They are pinned rather than taken from whatever main holds today: both steps that follow decide
       # whether a deploy is accepted, so the thing that decides it must be the thing that was read and
-      # agreed, not a file that can change under the run. a3790aca is where both were read from, 2026-12-10.
+      # agreed, not a file that can change under the run. a3790aca7fa3 is where both were read from, 2026-12-10.
       - uses: actions/checkout@v4
         with:
           repository: aethongroup/aethon-desktop
-          ref: a3790aca
+          # The full 40-character sha: actions/checkout passes `ref` to `git fetch` as a ref name, so the
+          # short form a3790aca was fetched as a branch called a3790aca and the step failed on its first
+          # real run. A commit id has to be the whole id.
+          ref: a3790aca7fa3d6271e3a09a4d4d27b68af61045c
           path: pinned
       - uses: actions/setup-node@v4
         with:
