@@ -141,7 +141,21 @@ jobs:
               --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
               || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
           fi
-          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+          # A tag identifies its bytes. Until 2026-12-10 this line ended in --clobber, so a rebuild of
+          # the same version replaced EON-1.12.14-x64.exe under eon-desktop-v1.12.14 at 11:05:09Z: two
+          # different files, 82,038,544 bytes and 83,405,129 bytes, under one version number, and anyone
+          # who had downloaded before 11:05 held the other one. A new build gets a new tag, always, even
+          # for a one-byte fix: a tag that means two things is worse than a version bump.
+          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            EXISTING=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '[.assets[].name]|join(" ")')
+            for f in "${files[@]}"; do
+              name=$(basename "$f")
+              case " $EXISTING " in
+                *" $name "*) echo "FAIL: $TAG already carries $name. A published asset is not replaced: bump the version and cut a new tag."; exit 1;;
+              esac
+            done
+          fi
+          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop
       - name: A release that failed its own check is not published
         # 1.12.12 published at 13:00:43Z and then failed its route check, because the check referenced an
         # unbound TAG. The artifacts were correct, but the run that was supposed to prove it never ran, and
@@ -265,7 +279,21 @@ jobs:
               --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
               || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
           fi
-          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+          # A tag identifies its bytes. Until 2026-12-10 this line ended in --clobber, so a rebuild of
+          # the same version replaced EON-1.12.14-x64.exe under eon-desktop-v1.12.14 at 11:05:09Z: two
+          # different files, 82,038,544 bytes and 83,405,129 bytes, under one version number, and anyone
+          # who had downloaded before 11:05 held the other one. A new build gets a new tag, always, even
+          # for a one-byte fix: a tag that means two things is worse than a version bump.
+          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            EXISTING=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '[.assets[].name]|join(" ")')
+            for f in "${files[@]}"; do
+              name=$(basename "$f")
+              case " $EXISTING " in
+                *" $name "*) echo "FAIL: $TAG already carries $name. A published asset is not replaced: bump the version and cut a new tag."; exit 1;;
+              esac
+            done
+          fi
+          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop
       - name: A release that failed its own check is not published
         # 1.12.12 published at 13:00:43Z and then failed its route check, because the check referenced an
         # unbound TAG. The artifacts were correct, but the run that was supposed to prove it never ran, and
@@ -402,7 +430,21 @@ jobs:
               --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
               || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
           fi
-          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop --clobber
+          # A tag identifies its bytes. Until 2026-12-10 this line ended in --clobber, so a rebuild of
+          # the same version replaced EON-1.12.14-x64.exe under eon-desktop-v1.12.14 at 11:05:09Z: two
+          # different files, 82,038,544 bytes and 83,405,129 bytes, under one version number, and anyone
+          # who had downloaded before 11:05 held the other one. A new build gets a new tag, always, even
+          # for a one-byte fix: a tag that means two things is worse than a version bump.
+          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            EXISTING=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '[.assets[].name]|join(" ")')
+            for f in "${files[@]}"; do
+              name=$(basename "$f")
+              case " $EXISTING " in
+                *" $name "*) echo "FAIL: $TAG already carries $name. A published asset is not replaced: bump the version and cut a new tag."; exit 1;;
+              esac
+            done
+          fi
+          gh release upload "$TAG" "${files[@]}" --repo aethongroup/aethon-desktop
       - name: A release that failed its own check is not published
         # 1.12.12 published at 13:00:43Z and then failed its route check, because the check referenced an
         # unbound TAG. The artifacts were correct, but the run that was supposed to prove it never ran, and
