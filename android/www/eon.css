@@ -496,3 +496,17 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
 .dacc{flex:0 0 auto}
 .dacc .datum-account-btn{max-width:none;overflow:visible;text-overflow:clip;white-space:nowrap}
 @media(max-width:360px){.dacc .datum-account-btn{padding:0 9px;font-size:11px}}
+
+/* Desktop layout: the nav is a 230px sidebar with height:100vh, so --stack (which includes --nh, the sidebar's
+   full height) is not a bottom offset. Used as one, it put the composer 993px up at 1920 and the SEND button at
+   y=-53, off the top of the viewport, unreachable by pointer. These rules come after the base .composer rule so
+   they win: the fixed strip uses --ch/--fh/--kb and starts to the right of the sidebar (mirrored in RTL). */
+@media(min-width:1000px){
+ .composer{left:230px;right:0;bottom:var(--kb)}
+ [dir=rtl] .composer{left:0;right:230px}
+ .pg:has(.composer){padding-bottom:calc(var(--ch) + var(--fh) + 24px + var(--kb))}
+ .pg:has(.composer)~.ft{left:230px;right:0;bottom:var(--kb)}
+ [dir=rtl] .pg:has(.composer)~.ft{left:0;right:230px}
+ .pg:has(.composer) .chat{max-height:calc(100dvh - var(--ch) - var(--fh) - 40px - var(--kb))}
+ .toast{bottom:calc(var(--ch) + var(--fh) + var(--kb) + 16px)}
+}
