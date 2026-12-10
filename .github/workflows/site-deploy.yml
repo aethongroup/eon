@@ -30,16 +30,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      # The gate is shared, not copied: one reader for the whole fleet, maintained in aethon-desktop
+      # The gates are shared, not copied: one reader for the whole fleet, maintained in aethon-desktop
       # (tools/site-gate.py, documented in tools/SITE-GATE.md with the per-project table). A copy here
       # would be the second tree problem in miniature.
-      - uses: actions/checkout@v4
-        with:
-          repository: aethongroup/aethon-desktop
-          path: shared
-      # The API assertion is pinned rather than taken from whatever main holds today: this step decides
+      # They are pinned rather than taken from whatever main holds today: both steps that follow decide
       # whether a deploy is accepted, so the thing that decides it must be the thing that was read and
-      # agreed, not a file that can change under the run. a3790aca is where it was read from on 2026-12-10.
+      # agreed, not a file that can change under the run. a3790aca is where both were read from, 2026-12-10.
       - uses: actions/checkout@v4
         with:
           repository: aethongroup/aethon-desktop
@@ -116,4 +112,4 @@ jobs:
           bash pinned/tools/release/assert-pages-api.sh "$SITE" /api/health --expect-json
       - name: Read the host back
         shell: bash
-        run: python3 shared/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html --stamp-meta
+        run: python3 pinned/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html --stamp-meta
