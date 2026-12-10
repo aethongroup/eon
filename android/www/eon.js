@@ -112,8 +112,8 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.87';
-var RELEASE='1.12.14';    /* the release number; the build counter above is not one */
+var VER='0.88';
+var RELEASE='1.12.15';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -428,7 +428,7 @@ function vHome(){
   var stV=es.length? (quar?L('ATTENTION'):(act?L('OPTIMAL'):L('PAUSED'))) : L('NO ENTITIES');
   var stD=es.length? (quar?'warn':(act?'ok':'off')) : 'off';
   return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="chip"><i class="dot '+stD+'"></i><span class="stl">'+L('SYSTEM STATUS')+'</span><i class="stsep" aria-hidden="true">·</i><b>'+stV+'</b></span><span class="clk" id="clk">--:--</span></div>'+
-   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div>'+dlHero()+'</div>'+
+   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · <bdi>'+RELEASE+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div>'+dlHero()+'</div>'+
    '<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('pulse')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('mem')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('msg')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div></div>'+
    '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Active entities')+'</h3>'+(act?'<span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span>':'<span class="live"><i class="dot off"></i>'+L('NONE ACTIVE')+'</span>')+'</div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'+starterCards())+
    '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network')+'</a></div>'+
