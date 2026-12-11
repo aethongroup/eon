@@ -80,6 +80,29 @@ jobs:
             exit 1
           fi
           echo "ok: no datum-oauth.v1.js in web/public"
+      - name: The stamp in the tree describes the tree's own bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          # WHY THIS IS HERE, AND WHY IT IS A REFUSAL
+          # web/public carries a stamp: the fingerprint and cache name in index.html, sw.js and
+          # version.json, plus a ?v= on every asset the shell loads. All of it is derived from the files'
+          # own hashes by tools/sync-builds.mjs, so it cannot be typed - but it can be FORGOTTEN. On 11 Dec
+          # the i18n pack fill landed without a re-stamp: the tree still said fingerprint cbcdbbba and
+          # cache eon-0.90-0a0e24e6 while its own bytes produced 2fdf53e7 and eon-0.90-36611659. Nothing in
+          # this repository noticed; the Android build in aethon-desktop did, hours later, comparing the
+          # APK against this tree. A deploy that publishes a stamp which does not describe its own bytes
+          # tells every returning browser the cached files are current.
+          #
+          # It refuses rather than stamping for you: a deploy that rewrites the tree it deploys would hide
+          # the next drift instead of reporting it, and the fix is one command that a person should see
+          # themselves run.
+          if ! node tools/sync-builds.mjs --check; then
+            echo "FAIL: web/public's stamp does not describe its own bytes, so this deploy would serve a page that misdescribes what it caches."
+            echo "      Run: node tools/sync-builds.mjs   then commit web/public, desktop/renderer, android/www and the android assets."
+            exit 1
+          fi
+          echo "the tree's stamp is derived from its own bytes"
       - name: The tree is this repo's tree, at a commit that is on the remote
         shell: bash
         run: |

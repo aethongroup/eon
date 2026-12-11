@@ -467,7 +467,7 @@ function vNew(){
   return '<h1>'+L('Genesis')+'</h1><div class="mu sm">'+L('Describe what you want and let the brain draft a genome, or fill it by hand.')+'</div>'+
   '<div class="card" style="margin-top:12px"><h3 aria-level="2">'+L('Describe it')+'</h3><textarea id="gd" placeholder="'+L('A research assistant that tracks AI papers and explains them simply')+'"></textarea><div class="row" style="margin-top:8px"><button class="btn g" id="gAI">'+L('Draft genome with AI')+'</button><span id="gS" class="mu sm"></span></div></div>'+
   '<div class="card"><h3 aria-level="2">'+L('Genome')+'</h3><label>'+L('Name')+'</label><input id="fn" maxlength="24" value="'+esc(draft.name)+'"><label>'+L('Purpose')+'</label><textarea id="fp">'+esc(draft.purpose)+'</textarea><label>'+L('Traits (comma separated)')+'</label><input id="ft" value="'+esc(draft.traits)+'"><label>'+L('Skills (comma separated)')+'</label><input id="fs" value="'+esc(draft.skills)+'"><label>'+L('Goals (one per line)')+'</label><textarea id="fg">'+esc(draft.goals)+'</textarea>'+
-  '<div class="note" style="margin-top:10px">'+L('Defaults: bounded autonomy, read data on, modify data off, external actions off, 30 brain calls per day.')+'</div><div class="row" style="margin-top:12px"><button class="btn" id="gGo">'+L('Create and validate')+'</button></div></div>'+starterCards()
+  '<div class="note" style="margin-top:10px">'+L('Defaults: bounded autonomy, read data on, modify data off, external actions off, 30 brain calls per day.')+'</div><div class="row" style="margin-top:12px"><button class="btn" id="gGo">'+L('Create and validate')+'</button></div><div class="note" id="gMsg" role="alert" aria-live="assertive" style="display:none;margin-top:8px"></div></div>'+starterCards()
 }
 function bindNew(){
   function rd(){draft={name:$('#fn').value,purpose:$('#fp').value,traits:$('#ft').value,skills:$('#fs').value,goals:$('#fg').value}}
@@ -477,7 +477,18 @@ function bindNew(){
     catch(e){$('#gS').textContent=L('Brain unavailable, fill by hand.')}};
   $('#gGo').onclick=async function(){rd();var sp=function(s){return s.split(/[,\n،]/).map(function(x){return x.trim()}).filter(Boolean).slice(0,10)};
     var g={name:draft.name.trim(),purpose:draft.purpose.trim(),traits:sp(draft.traits),skills:sp(draft.skills),goals:draft.goals.split('\n').map(function(x){return x.trim()}).filter(Boolean).slice(0,6)};
-    if(!g.name||g.purpose.length<10){toast(L('Name and a purpose (10+ chars) are required'));return}
+    /* A press that does nothing visible is worse than an error: the capture lane pressed this with only a
+       name filled and the dump showed no message, no highlight and no navigation - the toast it did raise sits
+       behind the bottom navigation on a phone. So the reason goes in the form itself, announced, and the field
+       it is about takes focus. */
+    if(!g.name||g.purpose.length<10){
+      var msg=L('Name and a purpose (10+ chars) are required');
+      var box=$('#gMsg');
+      if(box){box.textContent=msg;box.style.display='block'}
+      toast(msg);
+      var f=!g.name?$('#fn'):$('#fp');
+      if(f&&f.focus)f.focus();
+      return}
     $('#gGo').disabled=true;var e=await createEntity(g);draft={name:'',purpose:'',traits:'',skills:'',goals:''};toast(e.lifecycle==='ACTIVE'?L('Validated. Entity is ACTIVE.'):L('Quarantined. See audit.'));location.hash='#/e/'+e.id}
 }
 
@@ -610,7 +621,7 @@ function vEntity(id){
      (e.genome.history.length?'<div class="card"><h3 aria-level="2">'+L('Versions')+'</h3><div class="mu sm">v'+e.genome.version+' ('+L('current')+'), '+e.genome.history.map(function(h){return 'v'+h.version}).join(', ')+'</div><button class="btn g" id="rb" style="margin-top:8px">'+L('Roll back one version')+'</button></div>':'')
   }
   if(tab==='gov'){
-    function tg(k,lock){return '<div class="tg"><div><b class="sm">'+k+'</b><div class="mu sm">'+({read_data:L('May read shared data in tasks'),modify_data:L('May modify data'),external_actions:L('Real-world actions (locked in v0)')}[k])+'</div></div><button class="sw'+(e.perms[k]?' on':'')+(lock?' lock':'')+'" data-perm="'+k+'" '+(lock?'disabled':'')+'></button></div>'}
+    function tg(k,lock){return '<div class="tg"><div><b class="sm">'+k+'</b><div class="mu sm">'+({read_data:L('May read shared data in tasks'),modify_data:L('May modify data'),external_actions:L('Real-world actions (locked in v0)')}[k])+'</div></div><button class="sw'+(e.perms[k]?' on':'')+(lock?' lock':'')+'" data-perm="'+k+'" role="switch" aria-checked="'+(e.perms[k]?'true':'false')+'" aria-label="'+esc(L('Permissions'))+': '+esc(k)+'" '+(lock?'disabled':'')+'></button></div>'}
     body='<div class="card"><h3 aria-level="2">'+L('Permissions')+'</h3>'+tg('read_data')+tg('modify_data')+tg('external_actions',true)+'</div>'+
      '<div class="card"><h3 aria-level="2">'+L('Resource limit')+'</h3><label>'+L('Brain calls per day')+': <b id="lv">'+e.limits.daily_calls+'</b></label><input type="range" id="lim" min="5" max="100" step="5" value="'+e.limits.daily_calls+'"></div>'+
      '<div class="card"><h3 aria-level="2">'+L('Lifecycle')+'</h3><div class="row">'+
@@ -696,7 +707,7 @@ function vNet(){
   return '<h1>'+L('EON Network')+'</h1><div class="row" style="margin-bottom:10px"><span class="chip">'+es.length+' '+L('nodes')+'</span><span class="chip">'+DB.msgs.length+' EONP</span><a class="chip" href="#/squads" style="text-decoration:none;color:var(--c1)">'+L('Squads →')+'</a><a class="chip" href="#/relations" style="text-decoration:none;color:var(--c1)">'+L('Relationships →')+'</a></div><div class="ng"><div class="ng-l"><div class="card"><svg viewBox="0 0 '+W+' '+H+'" width="100%">'+(es.length?edges+nodes:'<text x="'+cx+'" y="'+cy+'" text-anchor="middle">'+L('No entities yet')+'</text>')+'</svg><div class="mu sm">'+L('Dashed: lineage. Solid: EONP task links.')+'</div></div>'+
   '</div><div class="ng-r"><div class="card"><h3 aria-level="2">EONP · '+L('Task negotiation')+'</h3>'+(act.length<2?'<div class="note">'+L('You need two ACTIVE entities to exchange tasks.')+'</div>':
    '<label>'+L('From')+'</label><select id="nf">'+opts(netSel.from)+'</select><label>'+L('To')+'</label><select id="nt">'+opts(netSel.to||(act[1]&&act[1].id))+'</select><label>'+L('Task')+'</label><textarea id="nk">'+esc(netSel.task)+'</textarea>'+
-   '<div class="tg"><span class="sm">read_data</span><button class="sw'+(netSel.rp.read_data?' on':'')+'" data-rp="read_data"></button></div><div class="tg"><span class="sm">modify_data</span><button class="sw'+(netSel.rp.modify_data?' on':'')+'" data-rp="modify_data"></button></div><div class="tg"><span class="sm">external_actions</span><button class="sw lock" disabled></button></div>'+
+   '<div class="tg"><span class="sm">read_data</span><button class="sw'+(netSel.rp.read_data?' on':'')+'" data-rp="read_data" role="switch" aria-checked="'+(netSel.rp.read_data?'true':'false')+'" aria-label="read_data"></button></div><div class="tg"><span class="sm">modify_data</span><button class="sw'+(netSel.rp.modify_data?' on':'')+'" data-rp="modify_data" role="switch" aria-checked="'+(netSel.rp.modify_data?'true':'false')+'" aria-label="modify_data"></button></div><div class="tg"><span class="sm">external_actions</span><button class="sw lock" disabled aria-label="'+(L('Real-world actions (locked in v0)'))+'" role="switch" aria-checked="false"></button></div>'+
    '<div class="row" style="margin-top:10px"><button class="btn" id="ns">'+L('Sign and send')+'</button><span class="mu sm" id="nS"></span></div>')+'</div>'+
   (lastEnv?'<div class="card"><h3 aria-level="2">'+L('Last exchange')+'</h3><div class="sm"><b>'+L('Signature check')+':</b> '+lastEnv.sig+'<br><b>'+L('Result')+':</b> '+esc(lastEnv.reply)+'</div><pre>'+esc(JSON.stringify(lastEnv.env,null,1))+'</pre></div>':'')+
   '<div class="card"><h3 aria-level="2">'+L('Discovery')+'</h3>'+disc+'</div></div></div>'
