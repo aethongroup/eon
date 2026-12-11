@@ -67,6 +67,22 @@ jobs:
         env:
           AETHON_FLOOR_FILE: ${{ github.workspace }}/shared/tools/published-versioncode.txt
         run: node web/tests/version-single-source-regression.mjs
+      - name: The bump tool refuses a versionCode below the floor it is given
+        working-directory: self
+        # The floor comparison moved here from the single-source test, which runs on every commit and
+        # cannot demand that a tree sit above what is already published. This is the planted control for
+        # the rule as tools/set-version.mjs states it: a fixture floor no tree can beat must stop the bump.
+        run: |
+          set -euo pipefail
+          printf '# fixture: a floor no tree can be above\ncom.aethon.eon 999999\n' > "$RUNNER_TEMP/floor-high.txt"
+          if AETHON_FLOOR_FILE="$RUNNER_TEMP/floor-high.txt" node tools/set-version.mjs >"$RUNNER_TEMP/bump.txt" 2>&1; then
+            echo "FAIL: the bump tool accepted a versionCode below the floor it was given"
+            cat "$RUNNER_TEMP/bump.txt"
+            exit 1
+          fi
+          grep -q 'not greater than' "$RUNNER_TEMP/bump.txt" || { echo "FAIL: the bump tool stopped, but not for the floor"; cat "$RUNNER_TEMP/bump.txt"; exit 1; }
+          echo "the bump tool refused a versionCode below a floor of 999999, as it should"
+
       - name: The floor reader stops when the floor is not there, rather than answering with a number
         working-directory: self
         env:

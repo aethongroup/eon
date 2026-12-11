@@ -30,7 +30,15 @@ const code = Number(versionCode) || (maj * 10000 + min * 100 + pat);
    belongs to another package, a file with no line for this package, and a line with no number in it. */
 const { code: floor, why: floorWhy } = readFloor(floorPath());
 has('android/android/app/build.gradle', `versionCode ${code}`, 'android versionCode');
-if (!(code > floor)) fails.push(`versionCode ${code} is not greater than ${floor} (${floorWhy})`);
+/* The floor comparison is NOT asserted here, and that is deliberate. "The code rises above what is
+   published" is a precondition of cutting a release, not a property of every commit: a tree sitting
+   exactly at the published version is the normal state between releases, and this test runs on every
+   push. Asserting it here made the whole repo red from the moment 1.12.17 was published until the next
+   bump - measured 2026-12-11, eon hygiene failed on 43d83f1, e9aaf0b and 8164424 for that reason alone.
+   The assertion lives in tools/set-version.mjs, the one thing that sets a version for a release: it
+   refuses a versionCode at or below the floor, and the hygiene job proves that refusal with a fixture
+   floor it cannot pass. Printed here so a reader of this log sees both numbers. */
+console.log(`versionCode ${code}, published floor ${floor} (${floorWhy}): ${code > floor ? 'above the floor, ready to cut a release' : 'at or below the floor, which is the normal state between releases'}`);
 if (!/versionCode \d+/.test(read('android/android/app/build.gradle'))) fails.push('android versionCode missing');
 
 /* the built desktop artifact, when one has been built, must carry the same number */
