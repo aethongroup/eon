@@ -223,11 +223,13 @@ jobs:
           # /latest still pointed at eon-web-v1.12.11. A publish that worked, reported as a failure, teaches
           # people to ignore the step.
           node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --zip "/tmp/eon-${BUILD}-web.zip" --publish-only
-          # ROUTER FIRST, THEN VERIFY, the way lucid-web-deploy does it: the static /latest rules are written
-          # by the router deploy and a static rule wins over the Worker, so they have to be regenerated from
-          # a release that now names this tag.
-          echo "asking the router to regenerate its table at $(date -u +%H:%M:%SZ)"
-          gh workflow run dl-worker-deploy.yml --repo aethongroup/aethon-desktop --ref main
+          # THE FEED REBUILD WRITES THE /latest RULES, so that is what has to be asked for. The first
+          # version of this step dispatched dl-worker-deploy.yml and waited three minutes for /latest to
+          # move; it never did, because /latest is a static rule written by the download-page deploy, not by
+          # the Worker (ask-feed-rebuild.sh says so in as many words). A static rule also wins over the
+          # Worker, so nothing the Worker does can move it.
+          echo "asking for the feed rebuild that writes the /latest rules at $(date -u +%H:%M:%SZ)"
+          gh workflow run downloads-page.yml --repo aethongroup/aethon-desktop --ref main
           ok=0
           for i in $(seq 1 12); do
             if node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1; then ok=1; break; fi
