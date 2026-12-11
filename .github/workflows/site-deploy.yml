@@ -200,7 +200,13 @@ jobs:
             echo "      Add the secret; a deploy that publishes the site and no release is the defect this step exists to remove."
             exit 1
           fi
+          # build-id.py answers with the "v" its own name shape carries (v9136329); the tag adds one of its
+          # own (<product>-web-v<build>-s<server>), so the build id goes in without it. The first real run
+          # published eon-web-vv9136329-s2acb5bf: a tag with two v's, which the router's family match does
+          # not recognise as a version of EON at all, so the publish verified against the previous tag and
+          # the release it had just made was invisible to /version/eon/web.
           BUILD=$(python3 pinned/tools/release/build-id.py eon --from-tree web/public)
+          BUILD=${BUILD#v}
           SERVER=$(python3 pinned/tools/release/build-id.py eon --server-of web/public)
           if [ -z "$BUILD" ] || [ -z "$SERVER" ]; then
             echo "FAIL: build-id.py answered build='$BUILD' server='$SERVER'; an unmeasured id and an id must not look the same"
