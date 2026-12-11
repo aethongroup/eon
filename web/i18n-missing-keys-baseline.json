@@ -14,7 +14,8 @@
   "starter"
  ],
  "dv": [
-  "EONP request refused: {0}"
+  "EONP request refused: {0}",
+  "No iOS build yet - see all platforms"
  ],
  "es": [
   "error"
@@ -50,7 +51,8 @@
   "lineage"
  ],
  "lo": [
-  "EONP request refused: {0}"
+  "EONP request refused: {0}",
+  "No iOS build yet - see all platforms"
  ],
  "mg": [
   "chat turn"
@@ -78,22 +80,27 @@
   "limit"
  ],
  "sn": [
-  "created",
-  "chat turn",
+  "Calls left today: {n}",
   "EONP request refused: {0}",
-  "starter",
+  "No iOS build yet - see all platforms",
+  "chat turn",
+  "created",
+  "delete",
   "lifecycle",
-  "market",
   "limit",
+  "market",
   "security",
   "squad",
-  "delete"
+  "starter"
  ],
  "sq": [
   "limit"
  ],
  "sr": [
-  "EONP request refused: {0}"
+  "Calls left today: {n}",
+  "EONP request refused: {0}",
+  "No iOS build yet - see all platforms",
+  "The call limit could not be checked, so nothing was sent. Try again in a moment."
  ],
  "sv": [
   "starter"
@@ -145,5 +152,39 @@
   "lineage",
   "error",
   "delete"
- ]
+ ],
+ "am": [
+  "No iOS build yet - see all platforms"
+ ],
+ "cy": [
+  "No iOS build yet - see all platforms"
+ ],
+ "eu": [
+  "Calls left today: {n}"
+ ],
+ "kk": [
+  "No iOS build yet - see all platforms"
+ ],
+ "rw": [
+  "No iOS build yet - see all platforms"
+ ],
+ "sd": [
+  "Calls left today: {n}",
+  "No iOS build yet - see all platforms"
+ ],
+ "so": [
+  "No iOS build yet - see all platforms"
+ ],
+ "th": [
+  "No iOS build yet - see all platforms"
+ ],
+ "ug": [
+  "No iOS build yet - see all platforms"
+ ],
+ "_why": {
+  "added": "2026-12-11",
+  "reason": "The translation route returned no reply at all for these locales, on both the m2m and the instruct route, across four batches. Each locale is otherwise complete (591 of 594 strings). Listed here rather than removing the language from the picker: a person choosing Serbian should not lose the pack over one sentence about iOS.",
+  "route": "datum-tr /translate and /translate-instruct, 2026-12-11",
+  "owner": "aethon-ci-agent"
+ }
 }

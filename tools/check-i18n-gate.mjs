@@ -174,7 +174,14 @@ if (prov.ar && prov.ar.mode !== 'hand-written') failures.push({ check: 'arabic-n
 const ref = new Set(arKeys);
 const gaps = codes.filter(c => c !== 'ar').map(c => ({ c, keys: [...ref].filter(k => !(k in packs[c])) })).filter(x => x.keys.length);
 const gapFile = path.join(root, 'web', 'i18n-missing-keys-baseline.json');   /* the same file the tokens test pins against - one list, not two */
-const baseline = fs.existsSync(gapFile) ? JSON.parse(fs.readFileSync(gapFile, 'utf8')) : {};
+const baselineRaw = fs.existsSync(gapFile) ? JSON.parse(fs.readFileSync(gapFile, 'utf8')) : {};
+/* Entries whose key starts with an underscore are notes about the list itself - the reason and the date a
+   batch was added - not locales. They are skipped everywhere, or a note would read as a locale with no keys. */
+const baseline = Object.fromEntries(Object.entries(baselineRaw).filter(([k]) => !k.startsWith('_')));
+const baselinePairs = Object.values(baseline).reduce((n, ks) => n + (Array.isArray(ks) ? ks.length : 0), 0);
+/* Printed every run, because a baseline is where honesty goes to die: a list that grows from 17 to 40 pairs
+   between two runs has to be visible in the log rather than inferred from a green tick. */
+console.log(`baseline: ${baselinePairs} named pair(s) across ${Object.keys(baseline).length} locale(s) - ${baselineRaw._why ? 'reason recorded: ' + String(baselineRaw._why.added || 'undated') : 'no reason recorded for this list'}`);
 const newGaps = gaps.flatMap(g => g.keys.filter(k => !(baseline[g.c] || []).includes(k)).map(k => `${g.c}:${k}`));
 const stale = Object.entries(baseline).flatMap(([c, ks]) => ks.filter(k => !(gaps.find(g => g.c === c) || { keys: [] }).keys.includes(k)).map(k => `${c}:${k}`));
 if (gapsJson) { console.log(JSON.stringify({ gaps, newGaps, stale })); process.exit(0); }
