@@ -36,8 +36,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # The commit that triggered the run, not whatever main is when the job starts: what gets
+          # deployed is then the tree the run names.
+          ref: ${{ github.sha }}
           # origin/main has to be present: the guard below asks whether the commit being deployed is on it.
           fetch-depth: 0
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       # The gates are shared, not copied: one reader for the whole fleet, maintained in aethon-desktop
       # (tools/site-gate.py, documented in tools/SITE-GATE.md with the per-project table). A copy here
       # would be the second tree problem in miniature.
