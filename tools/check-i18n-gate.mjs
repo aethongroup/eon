@@ -178,12 +178,66 @@ const baseline = fs.existsSync(gapFile) ? JSON.parse(fs.readFileSync(gapFile, 'u
 const newGaps = gaps.flatMap(g => g.keys.filter(k => !(baseline[g.c] || []).includes(k)).map(k => `${g.c}:${k}`));
 const stale = Object.entries(baseline).flatMap(([c, ks]) => ks.filter(k => !(gaps.find(g => g.c === c) || { keys: [] }).keys.includes(k)).map(k => `${c}:${k}`));
 if (gapsJson) { console.log(JSON.stringify({ gaps, newGaps, stale })); process.exit(0); }
-if (newGaps.length) failures.push({ check: 'language-missing-keys', count: newGaps.length, keys: newGaps.slice(0, 10) });
+
 if (stale.length) console.log(`  note: ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} stale (filled since) - remove them: ${stale.slice(0, 6).join(', ')}`);
 
 /* the mirror: pack keys nothing asks for */
 const askedLower = new Set([...asked.keys()].map(k => k.toLowerCase().replace(/\s+/g, ' ')));
 const allSrcLower = appSrc.map(x => x.s.toLowerCase()).join('\n');
+
+/* One number was saying three different things at once. "language-missing-keys (288)" reads as a
+   translation regression, and on 2026-12-11 the language lane could not reproduce it from the packs
+   (592 declared keys, 72 missing cells): the number counts pairs, and the pairs are not all the same kind
+   of problem. So each gap goes in one of three boxes, and the count that fails is the two boxes that are
+   about the product:
+     asked   - the product source calls L()/T()/stT() with this key, or a data table carries it. A real
+               string with no translation in this locale: a fill, and it is the language lane's.
+     unasked - no call site and no data table carries the key. The pack declares a key nothing asks for;
+               that is a declaration gap, and the owner is whoever added the key, not a translator.
+     harness - the string appears only in tools/ as a test fixture. A check that counts its own scaffolding
+               as a missing product key is measuring itself, and that pair must not be in the count at all.
+   The split prints every time the check fails, so the red says which of the three it is. */
+const toolsText = (() => {
+  const tdir = path.join(root, 'tools');
+  const out = [];
+  const walk = (d) => {
+    for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+      const fp = path.join(d, f.name);
+      if (f.isDirectory()) { if (f.name !== 'node_modules') walk(fp); }
+      else if (/\.(mjs|js|json|tsv|md)$/.test(f.name)) out.push(fs.readFileSync(fp, 'utf8'));
+    }
+  };
+  try { walk(tdir); } catch (e) {}
+  return out.join('\n');
+})();
+const normKey = (k) => k.toLowerCase().replace(/\s+/g, ' ');
+const asksKey = (k) => askedLower.has(normKey(k)) || allSrcLower.includes(normKey(k));
+const boxes = { asked: [], unasked: [], harness: [] };
+for (const pair of newGaps) {
+  const k = pair.slice(pair.indexOf(':') + 1);
+  if (asksKey(k)) boxes.asked.push(pair);
+  else if (toolsText.includes(k)) boxes.harness.push(pair);
+  else boxes.unasked.push(pair);
+}
+const productGaps = boxes.asked.length + boxes.unasked.length;
+if (newGaps.length) {
+  const keysOf = (arr) => new Set(arr.map((x) => x.slice(x.indexOf(':') + 1))).size;
+  const localesOf = (arr) => new Set(arr.map((x) => x.slice(0, x.indexOf(':')))).size;
+  console.log(`  language gaps: ${newGaps.length} pair(s) over ${keysOf(newGaps)} key(s) and ${localesOf(newGaps)} locale(s)`);
+  console.log(`    asked   ${String(boxes.asked.length).padStart(4)} pair(s), ${keysOf(boxes.asked)} key(s): the product asks for this key and the locale has no value - a fill, the language lane's`);
+  console.log(`    unasked ${String(boxes.unasked.length).padStart(4)} pair(s), ${keysOf(boxes.unasked)} key(s): no call site and no data table carries this key - a declaration gap, not a translation one`);
+  console.log(`    harness ${String(boxes.harness.length).padStart(4)} pair(s), ${keysOf(boxes.harness)} key(s): the string exists only in tools/ as a fixture, so it is not a product key and is not counted`);
+  if (boxes.harness.length) console.log(`    harness keys: ${[...new Set(boxes.harness.map((x) => x.slice(x.indexOf(':') + 1)))].slice(0, 8).join(' | ')}`);
+  const prodKeys = [...new Set([...boxes.asked, ...boxes.unasked].map((x) => x.slice(x.indexOf(':') + 1)))];
+  if (prodKeys.length && prodKeys.length <= 12) {
+    for (const k of prodKeys) {
+      const n = newGaps.filter((x) => x.slice(x.indexOf(':') + 1) === k).length;
+      console.log(`    - "${k}" missing from ${n} locale(s)`);
+    }
+  }
+  if (productGaps) failures.push({ check: 'language-missing-keys', count: productGaps, keys: [...boxes.asked, ...boxes.unasked].slice(0, 10) });
+  else console.log('    every one of those pairs is a harness fixture, so nothing the product ships is missing a translation');
+}
 const unused = arKeys.filter(k => {
   const n = k.toLowerCase().replace(/\s+/g, ' ');
   return !askedLower.has(n) && !allSrcLower.includes(n);
