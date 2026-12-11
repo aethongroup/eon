@@ -41,6 +41,9 @@ window.__OAUTH_GOT = (function () {
   h1{font-size:1.2rem;margin:0 0 8px;font-weight:700}
   p{margin:6px 0 0;color:var(--mut);word-break:break-word}
   .sec{margin-top:10px;color:#7b86a6;font-size:.86rem}
+  /* [hidden] is a browser default, not a rule: a class that sets display beats it. This is the base rule,
+     and the per-element exceptions below stay because they say which elements were caught by it. */
+  [hidden]{display:none!important}
   .dt{margin-top:18px;font-size:.78rem;color:#7b86a6}
   .dt[hidden]{display:none}
   .dt summary{cursor:pointer;color:#8b95b3;list-style:none}
