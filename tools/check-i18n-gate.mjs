@@ -181,12 +181,12 @@ const baseline = Object.fromEntries(Object.entries(baselineRaw).filter(([k]) => 
 const baselinePairs = Object.values(baseline).reduce((n, ks) => n + (Array.isArray(ks) ? ks.length : 0), 0);
 /* Printed every run, because a baseline is where honesty goes to die: a list that grows from 17 to 40 pairs
    between two runs has to be visible in the log rather than inferred from a green tick. */
-console.log(`baseline: ${baselinePairs} named pair(s) across ${Object.keys(baseline).length} locale(s) - ${baselineRaw._why ? 'reason recorded: ' + String(baselineRaw._why.added || 'undated') : 'no reason recorded for this list'}`);
+console.error(`baseline: ${baselinePairs} named pair(s) across ${Object.keys(baseline).length} locale(s) - ${baselineRaw._why ? 'reason recorded: ' + String(baselineRaw._why.added || 'undated') : 'no reason recorded for this list'}`);
 const newGaps = gaps.flatMap(g => g.keys.filter(k => !(baseline[g.c] || []).includes(k)).map(k => `${g.c}:${k}`));
 const stale = Object.entries(baseline).flatMap(([c, ks]) => ks.filter(k => !(gaps.find(g => g.c === c) || { keys: [] }).keys.includes(k)).map(k => `${c}:${k}`));
 if (gapsJson) { console.log(JSON.stringify({ gaps, newGaps, stale })); process.exit(0); }
 
-if (stale.length) console.log(`  note: ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} stale (filled since) - remove them: ${stale.slice(0, 6).join(', ')}`);
+if (stale.length) console.error(`  note: ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} stale (filled since) - remove them: ${stale.slice(0, 6).join(', ')}`);
 
 /* the mirror: pack keys nothing asks for */
 const askedLower = new Set([...asked.keys()].map(k => k.toLowerCase().replace(/\s+/g, ' ')));
