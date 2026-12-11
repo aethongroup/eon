@@ -51,6 +51,13 @@ jobs:
         run: node tools/check-i18n-gate.mjs
       - name: The gate still catches a planted hole
         run: node tools/check-i18n-gate.mjs --self-test
+      - name: Every button carries a name a person and a walk can read
+        # A button with no text and no aria-label has no accessible name: a screen reader says "button" and a
+        # walk for a labelled control finds nothing. Four permission toggles were exactly that until
+        # 2026-12-11, and the store-capture lane's missing submit button is the same shape from the other side.
+        run: node tools/check-a11y-names.mjs
+      - name: The name check still catches a planted unnamed button
+        run: node tools/check-a11y-names.mjs --self-test
   version-single-source:
     # One release number, one place, and one install floor. The floor lives in aethon-desktop, because its
     # publish step is the only thing that raises it, so this job checks that repo out beside the tree and
