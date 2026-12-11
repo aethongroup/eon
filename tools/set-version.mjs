@@ -2,7 +2,7 @@
 /* One release number, one place. Reads VERSION.json and writes every copy of the number in the tree.
    Run it to bump a release; run tests/version-single-source-regression.mjs to prove nothing drifted. */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { readFloor } from './version-floor.mjs';
+import { readFloor, floorPath } from './version-floor.mjs';
 const root = new URL('../', import.meta.url).pathname;
 const { product, build, versionCode } = JSON.parse(readFileSync(root + 'VERSION.json', 'utf8'));
 /* Android's versionCode must be monotonic and above everything already published: major*10000 +
@@ -12,11 +12,11 @@ const [maj, min, pat] = product.split('.').map(Number);
 /* versionCode may be raised on its own in VERSION.json when a build has to install over an already
    published one while versionName stays put. Without an override the number is derived from product. */
 const code = Number(versionCode) || (maj * 10000 + min * 100 + pat);
-/* One floor per package, read out of the file the publisher writes. Number(file.trim()) read a bare
-   number and became NaN once the file held a line per package, and a NaN floor compares false to
-   everything - a guard that passes by not running. readFloor names the package and stops when its
-   line is missing instead of borrowing another product's number. */
-const { code: floor, why: floorWhy } = readFloor(root + 'tools/published-versioncode.txt');
+/* One floor, in one file, written by one thing: aethon-desktop's publish step. This tree used to keep a
+   second copy, which went stale in the direction that lets things through (11208 against a real 11216),
+   so it keeps none and reads aethon-desktop's. A floor that cannot be read stops the bump instead of
+   becoming a number the guard compares against nothing. */
+const { code: floor, why: floorWhy } = readFloor(floorPath());
 if (!(code > floor)) { console.error(`versionCode ${code} is not greater than ${floor} (${floorWhy}); Android would refuse the install`); process.exit(1); }
 const edits = [
   ['web/functions/api/version.js', [[/export const PRODUCT = '[^']+';/, `export const PRODUCT = '${product}';`], [/export const VERSION = '[^']+';/, `export const VERSION = '${build}';`]]],

@@ -4,7 +4,7 @@
 import { readFileSync, existsSync, readdirSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readFloor } from '../../tools/version-floor.mjs';
+import { readFloor, floorPath } from '../../tools/version-floor.mjs';
 import { execFileSync } from 'node:child_process';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -25,10 +25,10 @@ has('android/android/app/build.gradle', `versionName "${product}"`, 'android ver
    stripping the dots (1.12.7 -> 1127) lands below installed codes and the phone refuses the update. */
 const [maj, min, pat] = product.split('.').map(Number);
 const code = Number(versionCode) || (maj * 10000 + min * 100 + pat);
-/* The floor is one number per package, read by name. The fixture cases below prove this reader
-   cannot pass by reading nothing: a file whose first number belongs to another package, a file with
-   no line for this package, and a line with no number in it. */
-const { code: floor, why: floorWhy } = readFloor(root + 'tools/published-versioncode.txt');
+/* The floor is one number per package, in aethon-desktop's file, which this tree does not copy. The
+   fixture cases below prove the reader cannot pass by reading nothing: a file whose first number
+   belongs to another package, a file with no line for this package, and a line with no number in it. */
+const { code: floor, why: floorWhy } = readFloor(floorPath());
 has('android/android/app/build.gradle', `versionCode ${code}`, 'android versionCode');
 if (!(code > floor)) fails.push(`versionCode ${code} is not greater than ${floor} (${floorWhy})`);
 if (!/versionCode \d+/.test(read('android/android/app/build.gradle'))) fails.push('android versionCode missing');

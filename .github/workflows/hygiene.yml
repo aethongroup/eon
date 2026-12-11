@@ -47,6 +47,37 @@ jobs:
         run: node tools/check-i18n-gate.mjs --self-test
       - name: No key a call site asks for is missing from the Arabic pack
         run: node tools/check-i18n-gate.mjs
+  version-single-source:
+    # One release number, one place, and one install floor. The floor lives in aethon-desktop, because its
+    # publish step is the only thing that raises it, so this job checks that repo out beside the tree and
+    # reads the file there. A second copy in this repo is how the guard came to read a number eight
+    # releases old while aethon-desktop's said the real one.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: self
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          path: shared
+      - name: Every copy of the release number equals VERSION.json, and the code rises above the published floor
+        working-directory: self
+        env:
+          AETHON_FLOOR_FILE: ${{ github.workspace }}/shared/tools/published-versioncode.txt
+        run: node web/tests/version-single-source-regression.mjs
+      - name: The floor reader stops when the floor is not there, rather than answering with a number
+        working-directory: self
+        env:
+          AETHON_FLOOR_FILE: ${{ github.workspace }}/shared/tools/published-versioncode.txt.absent
+        run: |
+          if node -e "import('./tools/version-floor.mjs').then(m => console.log(m.readFloor()))"; then
+            echo "FAIL: the reader answered with a floor from a file that is not there"
+            exit 1
+          fi
+          echo "the reader refused an unreadable floor, as it should"
+
   payload-parity:
     # Two checks for one defect shape: a build that carries a different payload than the site, and a
     # payload that quietly prints English because a lookup missed. The second is a report, not a gate -
