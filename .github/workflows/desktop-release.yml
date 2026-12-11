@@ -161,12 +161,16 @@ jobs:
           # (a draft's tag still shadows the feed routes). The resolver falls through to the next
           # older tag while an asset is missing, so the few seconds with a bare tag break nothing.
           # Both platform jobs run at once, so losing the race to create it is fine.
-          if ! gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
-            gh release create "$TAG" --repo aethongroup/aethon-desktop \
-              --title "EON ${VERSION}" \
-              --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
-              || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
-          fi
+          # Three states, not two. A 403 from the API reads exactly like "no such release", and creating
+          # on a blind read is how a tag ends up carrying two releases - which is what LUCID got as an
+          # empty duplicate draft, and what EON's own duplicate on 11 December may well have been.
+          # Idempotent, not sequenced: the windows, linux and mac legs run at the same time, and both
+          # asking then creating is how eon-desktop-v1.12.19 and v1.12.20 each ended up with an empty
+          # twin. ensure-release asks, creates, and treats a lost race as the winner's answer.
+          bash tools/release/ensure-release.sh "$TAG" aethongroup/aethon-desktop -- \
+            --title "EON ${VERSION}" \
+            --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
+            || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
           # A tag identifies its bytes. Until 2026-12-10 this line ended in --clobber, so a rebuild of
           # the same version replaced EON-1.12.14-x64.exe under eon-desktop-v1.12.14 at 11:05:09Z: two
           # different files, 82,038,544 bytes and 83,405,129 bytes, under one version number, and anyone
@@ -312,12 +316,16 @@ jobs:
           printf 'uploading to %s: %s\n' "$TAG" "${files[@]}"
           # Create-if-missing, published not draft, race-tolerant: the three platform jobs start at
           # once and any of them may be the first to need the tag.
-          if ! gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
-            gh release create "$TAG" --repo aethongroup/aethon-desktop \
-              --title "EON ${VERSION}" \
-              --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
-              || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
-          fi
+          # Three states, not two. A 403 from the API reads exactly like "no such release", and creating
+          # on a blind read is how a tag ends up carrying two releases - which is what LUCID got as an
+          # empty duplicate draft, and what EON's own duplicate on 11 December may well have been.
+          # Idempotent, not sequenced: the windows, linux and mac legs run at the same time, and both
+          # asking then creating is how eon-desktop-v1.12.19 and v1.12.20 each ended up with an empty
+          # twin. ensure-release asks, creates, and treats a lost race as the winner's answer.
+          bash tools/release/ensure-release.sh "$TAG" aethongroup/aethon-desktop -- \
+            --title "EON ${VERSION}" \
+            --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
+            || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
           # A tag identifies its bytes. Until 2026-12-10 this line ended in --clobber, so a rebuild of
           # the same version replaced EON-1.12.14-x64.exe under eon-desktop-v1.12.14 at 11:05:09Z: two
           # different files, 82,038,544 bytes and 83,405,129 bytes, under one version number, and anyone
@@ -476,12 +484,16 @@ jobs:
           # (a draft's tag still shadows the feed routes). The resolver falls through to the next
           # older tag while an asset is missing, so the few seconds with a bare tag break nothing.
           # Both platform jobs run at once, so losing the race to create it is fine.
-          if ! gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
-            gh release create "$TAG" --repo aethongroup/aethon-desktop \
-              --title "EON ${VERSION}" \
-              --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
-              || gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null
-          fi
+          # Three states, not two. A 403 from the API reads exactly like "no such release", and creating
+          # on a blind read is how a tag ends up carrying two releases - which is what LUCID got as an
+          # empty duplicate draft, and what EON's own duplicate on 11 December may well have been.
+          # Idempotent, not sequenced: the windows, linux and mac legs run at the same time, and both
+          # asking then creating is how eon-desktop-v1.12.19 and v1.12.20 each ended up with an empty
+          # twin. ensure-release asks, creates, and treats a lost race as the winner's answer.
+          bash tools/release/ensure-release.sh "$TAG" aethongroup/aethon-desktop -- \
+            --title "EON ${VERSION}" \
+            --notes "EON desktop ${VERSION}, built from the EON repository. Unsigned and unnotarized: first launch needs right-click > Open on macOS, SmartScreen on Windows." \
+            || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
           # A tag identifies its bytes. Until 2026-12-10 this line ended in --clobber, so a rebuild of
           # the same version replaced EON-1.12.14-x64.exe under eon-desktop-v1.12.14 at 11:05:09Z: two
           # different files, 82,038,544 bytes and 83,405,129 bytes, under one version number, and anyone
