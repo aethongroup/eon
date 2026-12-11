@@ -467,7 +467,7 @@ function vNew(){
   return '<h1>'+L('Genesis')+'</h1><div class="mu sm">'+L('Describe what you want and let the brain draft a genome, or fill it by hand.')+'</div>'+
   '<div class="card" style="margin-top:12px"><h3 aria-level="2">'+L('Describe it')+'</h3><textarea id="gd" placeholder="'+L('A research assistant that tracks AI papers and explains them simply')+'"></textarea><div class="row" style="margin-top:8px"><button class="btn g" id="gAI">'+L('Draft genome with AI')+'</button><span id="gS" class="mu sm"></span></div></div>'+
   '<div class="card"><h3 aria-level="2">'+L('Genome')+'</h3><label>'+L('Name')+'</label><input id="fn" maxlength="24" value="'+esc(draft.name)+'"><label>'+L('Purpose')+'</label><textarea id="fp">'+esc(draft.purpose)+'</textarea><label>'+L('Traits (comma separated)')+'</label><input id="ft" value="'+esc(draft.traits)+'"><label>'+L('Skills (comma separated)')+'</label><input id="fs" value="'+esc(draft.skills)+'"><label>'+L('Goals (one per line)')+'</label><textarea id="fg">'+esc(draft.goals)+'</textarea>'+
-  '<div class="note" style="margin-top:10px">'+L('Defaults: bounded autonomy, read data on, modify data off, external actions off, 30 brain calls per day.')+'</div><div class="row" style="margin-top:12px"><button class="btn" id="gGo">'+L('Create and validate')+'</button></div></div>'+starterCards()
+  '<div class="note" style="margin-top:10px">'+L('Defaults: bounded autonomy, read data on, modify data off, external actions off, 30 brain calls per day.')+'</div><div class="row" style="margin-top:12px"><button class="btn" id="gGo">'+L('Create and validate')+'</button></div><div class="note" id="gMsg" role="alert" aria-live="assertive" style="display:none;margin-top:8px"></div></div>'+starterCards()
 }
 function bindNew(){
   function rd(){draft={name:$('#fn').value,purpose:$('#fp').value,traits:$('#ft').value,skills:$('#fs').value,goals:$('#fg').value}}
@@ -477,7 +477,18 @@ function bindNew(){
     catch(e){$('#gS').textContent=L('Brain unavailable, fill by hand.')}};
   $('#gGo').onclick=async function(){rd();var sp=function(s){return s.split(/[,\n،]/).map(function(x){return x.trim()}).filter(Boolean).slice(0,10)};
     var g={name:draft.name.trim(),purpose:draft.purpose.trim(),traits:sp(draft.traits),skills:sp(draft.skills),goals:draft.goals.split('\n').map(function(x){return x.trim()}).filter(Boolean).slice(0,6)};
-    if(!g.name||g.purpose.length<10){toast(L('Name and a purpose (10+ chars) are required'));return}
+    /* A press that does nothing visible is worse than an error: the capture lane pressed this with only a
+       name filled and the dump showed no message, no highlight and no navigation - the toast it did raise sits
+       behind the bottom navigation on a phone. So the reason goes in the form itself, announced, and the field
+       it is about takes focus. */
+    if(!g.name||g.purpose.length<10){
+      var msg=L('Name and a purpose (10+ chars) are required');
+      var box=$('#gMsg');
+      if(box){box.textContent=msg;box.style.display='block'}
+      toast(msg);
+      var f=!g.name?$('#fn'):$('#fp');
+      if(f&&f.focus)f.focus();
+      return}
     $('#gGo').disabled=true;var e=await createEntity(g);draft={name:'',purpose:'',traits:'',skills:'',goals:''};toast(e.lifecycle==='ACTIVE'?L('Validated. Entity is ACTIVE.'):L('Quarantined. See audit.'));location.hash='#/e/'+e.id}
 }
 
