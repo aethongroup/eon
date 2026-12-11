@@ -1,6 +1,6 @@
 {
-  "product": "1.12.19",
+  "product": "1.12.20",
   "build": "0.90",
   "note": "The one release number. tools/set-version.mjs writes every copy from this file and tests/version-single-source-regression.mjs fails the build when any copy disagrees. product = the desktop/APK line; build = the web build counter. versionCode is the Android install counter and may be raised on its own when a build must install over a published one without changing versionName.",
-  "versionCode": 11219
+  "versionCode": 11220
 }
