@@ -27,6 +27,9 @@ const root = process.env.EON_ROOT || path.dirname(path.dirname(fileURLToPath(imp
 const pub = path.join(root, 'web/public');
 const dir = path.join(pub, 'i18n');
 const asJson = process.argv.includes('--json');
+/* The self-test needs the gap list as data, not as the ten names a FAIL line prints: it completes its own copy
+   of the tree before it judges the gate, and it cannot do that from a truncated report. */
+const gapsJson = process.argv.includes('--gaps-json');
 
 const load = (file, name) => { const w = {}; new Function('window', fs.readFileSync(file, 'utf8'))(w); return w[name]; };
 const packs = {};
@@ -174,6 +177,7 @@ const gapFile = path.join(root, 'web', 'i18n-missing-keys-baseline.json');   /* 
 const baseline = fs.existsSync(gapFile) ? JSON.parse(fs.readFileSync(gapFile, 'utf8')) : {};
 const newGaps = gaps.flatMap(g => g.keys.filter(k => !(baseline[g.c] || []).includes(k)).map(k => `${g.c}:${k}`));
 const stale = Object.entries(baseline).flatMap(([c, ks]) => ks.filter(k => !(gaps.find(g => g.c === c) || { keys: [] }).keys.includes(k)).map(k => `${c}:${k}`));
+if (gapsJson) { console.log(JSON.stringify({ gaps, newGaps, stale })); process.exit(0); }
 if (newGaps.length) failures.push({ check: 'language-missing-keys', count: newGaps.length, keys: newGaps.slice(0, 10) });
 if (stale.length) console.log(`  note: ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} stale (filled since) - remove them: ${stale.slice(0, 6).join(', ')}`);
 
@@ -253,6 +257,28 @@ if (process.argv.includes('--self-test')) {
   const self = fileURLToPath(import.meta.url);
   const run = () => spawnSync(process.execPath, [self], { env: { ...process.env, EON_ROOT: tmp }, encoding: 'utf8' });
   const results = [];
+  /* The copy is completed before this control judges anything, and that is the fix for a real false alarm: the
+     suite used to anchor on the live tree, so its two "must pass" cases failed whenever the product had holes -
+     on 2026-12-11 they failed on 288 of them, and its other controls printed ok only because the gate was red for
+     an unrelated reason. That is a control reporting on its own noise. A red from this suite must mean the suite
+     is broken; a red from the check beside it means the product is.
+     Each gap in the copy is filled with a sentinel that is neither English nor the key itself, so it cannot trip
+     the holes this suite plants. Only the copy is written - the tree on disk is never touched. */
+  const FILL = '\u241f';
+  const fillCopy = () => {
+    const probe = spawnSync(process.execPath, [self, '--gaps-json'], { env: { ...process.env, EON_ROOT: tmp }, encoding: 'utf8' });
+    let gaps = [];
+    try { gaps = JSON.parse(probe.stdout).gaps || []; } catch (e) { return 'the copy would not say what it is missing: ' + String(e.message).split('\n')[0]; }
+    for (const g of gaps) {
+      const f = path.join(copy, 'i18n', g.c + '.js');
+      const add = g.keys.map(k => JSON.stringify(k) + ':' + JSON.stringify(FILL)).join(',');
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\}(;?\s*)$/, ',' + add + '}$1'));
+    }
+    return gaps.reduce((n, g) => n + g.keys.length, 0);
+  };
+  const filled = fillCopy();
+  if (typeof filled === 'string') results.push(['the control can complete its own copy', false, filled]);
+  else console.log('the control completed its copy: ' + filled + ' gap(s) filled with a sentinel, so this suite judges the gate and not the tree');
   const ok = run(); results.push(['untouched copy passes', ok.status === 0, ok.stdout.split('\n').filter(l => l.startsWith('FAIL')).slice(0, 1).join('')]);
   const arFile = path.join(copy, 'i18n/ar.js');
   const pristine = fs.readFileSync(arFile, 'utf8');

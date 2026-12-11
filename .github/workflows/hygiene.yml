@@ -43,10 +43,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: The gate still catches a planted hole
-        run: node tools/check-i18n-gate.mjs --self-test
+      # The product's state first, the control second. The other way round, a red job says only "a control
+      # failed", and the number that matters - how many keys are missing - is visible only inside the control's
+      # failure text. Measured 2026-12-11: the job was red on its self-test while 288 real cells were missing,
+      # and reading it as a broken control was the natural mistake.
       - name: No key a call site asks for is missing from the Arabic pack
         run: node tools/check-i18n-gate.mjs
+      - name: The gate still catches a planted hole
+        run: node tools/check-i18n-gate.mjs --self-test
   version-single-source:
     # One release number, one place, and one install floor. The floor lives in aethon-desktop, because its
     # publish step is the only thing that raises it, so this job checks that repo out beside the tree and
