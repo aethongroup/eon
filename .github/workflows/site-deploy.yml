@@ -62,7 +62,14 @@ jobs:
           # The full 40-character sha: actions/checkout passes `ref` to `git fetch` as a ref name, so the
           # short form a3790aca was fetched as a branch called a3790aca and the step failed on its first
           # real run. A commit id has to be the whole id.
-          ref: a6d04c85e84fdb8feb7d64e0a8d607e42987d757
+          #
+          # Moved from a6d04c85 to 0f9ba295 on 11 Dec, because the pinned tools could not do the job the
+          # deploy now needs: build-id.py at a6d04c85 answered "eon declares no web.build.served in
+          # products.json, so there is no id to derive" - the EON entry that names web/public as served
+          # bytes was written after that commit, so the cut step failed on its first real run with nothing
+          # wrong in this repository. The pin is still a commit and still the thing that decides, not a
+          # branch: it just has to be a commit that carries the tools it is asked to run.
+          ref: 0f9ba295ce7d12b8c6e1f18809d95978c37a7155
           path: pinned
       - uses: actions/setup-node@v4
         with:
