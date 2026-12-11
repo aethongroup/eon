@@ -1,5 +1,5 @@
-:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--bg:#030c1b;--bg2:#061a33;--card:rgba(8,28,54,.72);--line:rgba(125,225,245,.18);--tx:#eaf9ff;--mu:#8fb3c4;--c1:#5fe3f7;--c2:#e6fbff;--on:#04142a;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--glow:rgba(95,227,247,.38)}
-[data-theme=light]{--bg:#eef8fc;--bg2:#dff1f8;--card:rgba(255,255,255,.88);--line:rgba(8,70,100,.16);--tx:#06203a;--mu:#4a6a7c;--c1:#0e7490;--c2:#075985;--on:#fff;--ok:#047857;--warn:#9a4a08;--bad:#b91c1c;--glow:rgba(8,145,178,.22)}
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--bg:#030c1b;--bg2:#061a33;--card:rgba(8,28,54,.72);--line:rgba(125,225,245,.18);--tx:#eaf9ff;--mu:#8fb3c4;--c1:#5fe3f7;--c2:#e6fbff;--on:#04142a;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--glow:rgba(95,227,247,.38);--btn1:#5fe3f7;--btn2:#8b7cf6;--btn-on:#04121a}
+[data-theme=light]{--bg:#eef8fc;--bg2:#dff1f8;--card:rgba(255,255,255,.88);--line:rgba(8,70,100,.16);--tx:#06203a;--mu:#4a6a7c;--c1:#0e7490;--c2:#075985;--on:#fff;--ok:#047857;--warn:#9a4a08;--bad:#b91c1c;--glow:rgba(8,145,178,.22);--btn1:#0e7490;--btn2:#6d28d9;--btn-on:#ffffff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* [hidden] is a browser default, not a rule: any class that sets display beats it, so an element marked
    hidden can be laid out, focusable and invisible. Measured on Nur tonight: its update banner was a
@@ -166,7 +166,7 @@ h1{font-weight:200;font-size:30px;letter-spacing:.06em;margin:14px 0 14px}h2{fon
 .stat b{font-size:42px;font-weight:200;letter-spacing:.02em}
 .card h3{font-size:10px;letter-spacing:.34em;font-weight:400;color:var(--c1);margin:0 0 16px}
 .grid{gap:22px}
-.ib{background:transparent;border:1px solid var(--line);border-radius:0;min-width:36px;height:36px}
+.ib{background:transparent;border:1px solid var(--line);border-radius:12px;min-width:38px;height:38px}
 .ib:hover{border-color:var(--c1)}
 .btn{background:transparent!important;color:var(--c1);border:1px solid var(--c1);border-radius:0;padding:12px 26px;font-size:11px;font-weight:400;letter-spacing:.24em;text-transform:uppercase;transition:background .5s ease,color .5s ease}
 .btn:hover:not(:disabled){background:var(--c1)!important;color:var(--on)}
@@ -326,10 +326,13 @@ svg{stroke-width:1}
 .top.tight #bT{display:none}
 /* Same shape as the header's own buttons (.ib: 36px, thin line, square corner) so the account control reads as
    part of the bar rather than a pill dropped on top of it. */
-.dacc .datum-account-btn{height:36px;border-radius:0;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:0 12px;max-width:none}
-.dacc .datum-account-btn:hover{background:rgba(112,224,240,.08);border-color:var(--c1)}
-.dacc .datum-account-btn .dot{width:6px;height:6px;background:var(--c1)}
-.dacc .datum-account-btn.on{background:rgba(34,211,238,.12);border-color:rgba(34,211,238,.5)}
+/* Doubled (.dacc.dacc) and !important on the properties the shared account script also sets: that
+   script appends its own <style> after this file, so at equal specificity it wins by order - the same
+   reason the modal rules above are doubled. Without this the gradient vanished in light mode only. */
+.dacc.dacc .datum-account-btn{height:38px!important;border-radius:12px!important;border:0!important;background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;background-color:transparent!important;color:var(--btn-on)!important;font-size:13.5px!important;letter-spacing:.02em!important;font-weight:700!important;padding:0 20px!important;max-width:none!important;box-shadow:0 1px 0 rgba(255,255,255,.22) inset}
+.dacc.dacc .datum-account-btn:hover{filter:brightness(1.07)}
+.dacc.dacc .datum-account-btn .dot{width:6px;height:6px;background:currentColor;opacity:.7}
+.dacc.dacc .datum-account-btn.on{background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;color:var(--btn-on)!important}
 @media(max-width:420px){
   /* The sign-in control is a primary button: its label never truncates. Give it the room by
      tightening the icon buttons beside it, and let the label keep its natural width. */
