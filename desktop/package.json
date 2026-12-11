@@ -1,7 +1,7 @@
 {
   "name": "eon",
   "productName": "EON",
-  "version": "1.12.17",
+  "version": "1.12.18",
   "description": "EON by DATUM: local-first digital entities.",
   "homepage": "https://aethon-eon.pages.dev/",
   "main": "main.js",
