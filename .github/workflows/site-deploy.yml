@@ -143,3 +143,43 @@ jobs:
       - name: Read the host back
         shell: bash
         run: python3 pinned/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html --stamp-meta
+
+      - name: Cut the web release the download router reads
+        shell: bash
+        env:
+          # The release lives in aethongroup/aethon-desktop, which this repository's own token cannot
+          # write. AETHON_DESKTOP_TOKEN is the cross-repo one, and the check below refuses to run without
+          # it rather than deploying a site and calling the job done.
+          GITHUB_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          # WHY THIS STEP EXISTS
+          # This workflow deployed the site and cut nothing. The download feed's web row reads a release
+          # tagged eon-web-v*, so it kept pointing at eon-web-v1.12.11 - published 9 Dec - while the site
+          # served 1.12.20. On 11 Dec the downloads page told a person the web program was nine versions
+          # behind: false about the program, true about the artifact. A deploy that publishes the site and
+          # no release is the defect; the page was only reporting what it had.
+          #
+          # The name is a pair, because a tag is a promise about bytes and nothing may change underneath
+          # one: <build id from the tree>-s<server id from the host files>. The version a person reads is
+          # taken by the feed from the zip's own version.json, not from this tag, so the tag can be a
+          # content-addressed id without making the page say something odd.
+          if [ -z "${GITHUB_TOKEN:-}" ]; then
+            echo "FAIL: AETHON_DESKTOP_TOKEN is not set, so this deploy cannot cut the web release the router reads."
+            echo "      The site would go live and the download page would keep naming the previous release."
+            echo "      Add the secret; a deploy that publishes the site and no release is the defect this step exists to remove."
+            exit 1
+          fi
+          BUILD=$(python3 pinned/tools/release/build-id.py eon --from-tree web/public)
+          SERVER=$(python3 pinned/tools/release/build-id.py eon --server-of web/public)
+          if [ -z "$BUILD" ] || [ -z "$SERVER" ]; then
+            echo "FAIL: build-id.py answered build='$BUILD' server='$SERVER'; an unmeasured id and an id must not look the same"
+            exit 1
+          fi
+          echo "web build $BUILD, server $SERVER"
+          ( cd web/public && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/eon-${BUILD}-web.zip" -@ )
+          ls -l "/tmp/eon-${BUILD}-web.zip"
+          # Creates or reuses the tag, attaches the zip and its SHA256SUMS.txt, then verifies through the
+          # worker's own routes: /version/eon/web must name this tag and this file with this size, and
+          # /latest/eon/web must redirect into it. A publish the router cannot see is not a publish.
+          node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --zip "/tmp/eon-${BUILD}-web.zip"
