@@ -30,7 +30,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Pinned to the commit that triggered the run, and then asserted: a release build that takes
+      # whatever main is when the job starts cannot be evidence about the commit its run names.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -46,7 +59,20 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
+      # Pinned to the commit that triggered the run, and then asserted: a release build that takes
+      # whatever main is when the job starts cannot be evidence about the commit its run names.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -198,7 +224,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      # Pinned to the commit that triggered the run, and then asserted: a release build that takes
+      # whatever main is when the job starts cannot be evidence about the commit its run names.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -335,7 +374,20 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
+      # Pinned to the commit that triggered the run, and then asserted: a release build that takes
+      # whatever main is when the job starts cannot be evidence about the commit its run names.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
