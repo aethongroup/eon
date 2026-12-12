@@ -1216,12 +1216,44 @@ function otaClose(){var c=document.getElementById('otac');if(c){c.classList.add(
 function otaDismiss(){OTA.dismissed=true;try{localStorage.setItem(OTAK,OTA.latest||'1')}catch(e){}return otaClose()}
 function otaAction(){
   if(OTA.platform==='web'){location.reload();return}
+  /* On the phone the app installs its own update. Before this, Android went to a browser at /get?os=android:
+     the check was right and the action threw the person out of the app to fetch a file by hand. The wrapper
+     answers with one JSON line and the bar it is already drawing becomes the progress. */
+  if(window.eonAndroid&&window.eonAndroid.updateApply){
+    var started=false;
+    try{ var r=JSON.parse(window.eonAndroid.updateApply()||'{}'); started=!!(r&&r.ok) }catch(e){ started=false }
+    if(!started){ otaProgress('', 0, true); return }
+    otaPoll();
+    return;
+  }
   var u=OTA.url||('/get?os='+OTA.platform);
   if(window.aethonDesktop&&window.aethonDesktop.openExternal){window.aethonDesktop.openExternal(u);return}
   var B=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Browser;
   if(B){try{B.open({url:u});return}catch(e){}}
   try{window.open(u,'_blank')}catch(e){}
 }
+/* The card is the progress. No dialog, no shade entry, nothing that leaves the app. */
+function otaProgress(text,pct,failed){
+  var d=document.getElementById('otac');if(!d)return;
+  var t=d.querySelector('.otat b'),g=d.querySelector('#otago');
+  if(t&&text)t.textContent=text;
+  if(g){ g.disabled=!!pct&&pct<100; g.textContent=failed?L('Retry'):(pct?(pct+'%'):L('Install')) }
+}
+var OTA_POLL=null;
+function otaPoll(){
+  if(OTA_POLL)clearInterval(OTA_POLL);
+  var ticks=0;
+  OTA_POLL=setInterval(function(){
+    ticks++;
+    var st={};try{ st=JSON.parse(window.eonAndroid.updateState()||'{}') }catch(e){}
+    var p=typeof st.pct==='number'?st.pct:0;
+    if(st.state==='downloading'){ otaProgress('EON '+esc(VER)+' → '+esc(st.version||OTA.latest)+' · '+p+'%', p||1, false) }
+    else if(st.state==='ready'){ otaProgress('EON '+esc(VER)+' → '+esc(st.version||OTA.latest)+' · '+L('Install'), 100, false); clearInterval(OTA_POLL); OTA_POLL=null }
+    else if(st.state==='failed'){ otaProgress(L('Install failed'), 0, true); clearInterval(OTA_POLL); OTA_POLL=null }
+    else if(ticks>900){ clearInterval(OTA_POLL); OTA_POLL=null }
+  },700);
+}
+
 function otaShow(latest,url){
   latest=latest||OTA.latest||'9.9.9';url=url||OTA.url||'';
   OTA.latest=latest;OTA.url=url;OTA.available=otaNewer(otaInstalled(),latest);
@@ -1248,6 +1280,16 @@ function otaInstalled(){ return otaProduct()||VER }
 async function otaCheck(opts){
   opts=opts||{};OTA.platform=otaPlatform();OTA.checking=true;otaSync();
   var latest=opts.latest,url=opts.url;
+  /* On the phone the row comes from the wrapper, which asks the router for this product and platform. The
+     packaged page has no /api/version of its own, so the old path answered nothing and the card never
+     appeared - a check that could not ask, reading as nothing to say. */
+  if(!latest&&window.eonAndroid&&window.eonAndroid.updateCheck){
+    try{ var w=JSON.parse(window.eonAndroid.updateCheck()||'{}');
+      OTA.checking=false;OTA.checkedAt=Date.now();
+      if(w&&w.available){ OTA.latest=w.version||'';OTA.url='';OTA.available=true;OTA.dismissed=false;return otaShow(OTA.latest,'') }
+      OTA.latest=(w&&w.version)||'';OTA.available=false;var c0=document.getElementById('otac');if(c0)c0.remove();OTA.visible=false;return otaSync()
+    }catch(e){ OTA.checking=false;return otaSync() }
+  }
   if(!latest){
     try{var r=await fetch('/api/version',{headers:{accept:'application/json'}});if(!r.ok)throw 0;var d=await r.json();
       /* a packaged app compares product versions; the browser has no product version, only its build
@@ -1458,7 +1500,10 @@ new MutationObserver(function(){fix()}).observe(document.documentElement,{childL
    told, or its recovery path waits on a mark that never comes. The parse-time floor below covers that. */
 function eonAnnounceUp(){if(window.__eonAppUpAt)return;try{window.__eonAppUpAt=Math.round(performance.now())}catch(e){}
 try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
-try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}}
+try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}
+/* A real app tells you it has an update without being asked. Once per launch, after the first paint, and
+   only where the wrapper can answer. Silence when there is nothing to say - the bar exists only when there is. */
+try{if(window.eonAndroid&&window.eonAndroid.updateCheck){setTimeout(function(){try{window.__aethonOtaState.check()}catch(e){}},1500)}}catch(e){}}
 loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};
 /* The opening screen leaves when the app reports it is up. The report must not depend on a frame: during the
    Android launch hand-off the WebView stops producing frames while timers keep running, so a report that
