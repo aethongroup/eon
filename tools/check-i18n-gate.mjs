@@ -112,12 +112,31 @@ for (const { f, s } of appSrc) {
   }
 }
 
+/* The audit-kind namespace. The feed prints the label for an event as AK(a.k), and AK is L(k) - so the key is
+   the bare kind name, and nothing else in the app asks for it. The L()/T() scan above cannot see these, and a
+   pack can carry every one of the 408 strings the app asks for by name while an Arabic line still reads
+   "<entity> · memory": that is how "memory" shipped. Read the kinds from the two places they are written - the
+   second argument to audit() and a literal handed to AK() - and require each one in the Arabic pack. */
+const KIND_LIT = /(?:^|[^A-Za-z0-9_$.])audit\([^,()]{0,80}?,\s*'([a-z][a-z_]{1,24})'/g;
+const AK_LIT = /(?:^|[^A-Za-z0-9_$.])AK\(\s*'([a-z][a-z_]{1,24})'/g;
+const kinds = new Set();
+for (const { f, s } of appSrc) {
+  for (const m of s.matchAll(KIND_LIT)) { kinds.add(m[1]); if (!asked.has(m[1])) asked.set(m[1], f + ' audit kind'); }
+  for (const m of s.matchAll(AK_LIT)) { kinds.add(m[1]); if (!asked.has(m[1])) asked.set(m[1], f + ' AK()'); }
+}
+
 /* ---------- the comparison ---------- */
 const ar = packs.ar || {};
 const arKeys = Object.keys(ar);
 const failures = [];
 const holes = [...asked.keys()].filter(k => !(k in ar));
 if (holes.length) failures.push({ check: 'missing-from-arabic', count: holes.length, keys: holes.slice(0, 20) });
+
+/* named separately from the holes, so the next person can see the namespace was read at all rather than trusting
+   that a green tick covered it: a scan that silently found zero kinds would look exactly like a pass. */
+const kindHoles = [...kinds].filter(k => !(k in ar));
+console.error(`audit kinds: ${kinds.size} read from the app, ${kinds.size - kindHoles.length} in the Arabic pack`);
+if (kindHoles.length) failures.push({ check: 'kind-without-arabic', count: kindHoles.length, keys: kindHoles.slice(0, 20) });
 
 /* a prose key whose Arabic value is still the English key: a hole that looks filled */
 const SAME_OK = new Set(['EON AI', 'EONP', 'EONP/1.0 tasks and results', 'build', 'online', 'LIVE', 'ON', 'OFF', 'OK', 'IDLE']);
