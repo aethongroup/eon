@@ -227,6 +227,26 @@ const stampDrift = isMain && check ? [
   ...(buildMetaValue() !== wantBuild ? [{ have: buildMetaValue(), want: wantBuild, what: 'build id' }] : []),
   ...(fingerprintMetaValue() !== contentFingerprint() ? [{ have: fingerprintMetaValue(), want: contentFingerprint(), what: 'content fingerprint' }] : [])
 ] : [];
+/* The wave counter lives in four literals and the stamp above pins only one of them. index.html's meta is compared
+   to VERSION.json, but eon.js's VER and the health function's VERSION were compared to nothing: bump the wave in
+   VERSION.json alone and the page, the script and the health endpoint all keep announcing the old number while
+   every check stays green. Both are read here, and a literal that is missing counts as drift - a check that finds
+   nothing must not look like agreement. */
+const buildLiteralDrift = isMain && check ? (() => {
+  const want = wantBuild;
+  const sources = [
+    { file: path.join(SRC, 'eon.js'), re: /\bvar VER='([^']*)'/, what: "eon.js's VER" },
+    { file: path.join(root, 'web/functions/api/health.js'), re: /export const VERSION = '([^']*)'/, what: "the health function's VERSION" },
+  ];
+  const out = [];
+  for (const s of sources) {
+    if (!fs.existsSync(s.file)) { out.push({ what: s.what, have: '(file missing)', want }); continue; }
+    const m = fs.readFileSync(s.file, 'utf8').match(s.re);
+    if (!m) { out.push({ what: s.what, have: '(no literal found)', want }); continue; }
+    if (m[1] !== want) out.push({ what: s.what, have: m[1], want });
+  }
+  return out;
+})() : [];
 const cacheName = isMain && !check ? stampCacheName() : null;
 const versionJsonPath = path.join(SRC, 'version.json');
 const versionJsonDrift = isMain && check ? (() => {
@@ -257,6 +277,11 @@ for (const t of TARGETS) {
 if (check) {
   if (stampDrift.length) {
     console.error(`The ${stampDrift[0].what} in index.html says ${stampDrift[0].have}, the source produces ${stampDrift[0].want} - run "node tools/sync-builds.mjs"`);
+    process.exit(1);
+  }
+  if (buildLiteralDrift.length) {
+    console.error('A build literal disagrees with VERSION.json - the wave counter is one number in four places:\n  ' +
+      buildLiteralDrift.map(d => `${d.what} says ${d.have}, VERSION.json says ${d.want}`).join('\n  '));
     process.exit(1);
   }
   if (typedVersions.length) {
