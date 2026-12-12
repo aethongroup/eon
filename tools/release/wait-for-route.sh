@@ -50,15 +50,25 @@ all_offer() {
     # read stale for a few minutes and that must not be reported as a broken build.
     feed=$(curl -s --max-time 20 "$BASE/version/eon/$os?refresh=1")
     last[$os]=$feed
-    printf '%s\n' "$feed" | grep -q "\"version\": \"$VERSION\"" || ok=0
+    if ! printf '%s\n' "$feed" | grep -q "\"version\": \"$VERSION\""; then
+      ok=0
+      continue
+    fi
     gen=$(printf '%s\n' "$feed" | sed -n 's/.*"generated": *"\([^"]*\)".*/\1/p' | head -1)
     if [ -n "$gen" ] && [ "$(epoch "$gen")" -gt "$(epoch "${newest_gen:-1970-01-01T00:00:00Z}")" ]; then
       newest_gen=$gen
     fi
     if [ -z "$gen" ]; then
-      echo "$os: the feed carries no generated timestamp, so there is no generation to wait for"
-      ok=0
-    elif [ "$(epoch "$gen")" -lt "$(epoch "$PUBLISHED")" ]; then
+      # A body with no generated timestamp cannot be dated, and an undateable body used to fail this
+      # check forever: on 12 Dec the per-platform route stopped carrying the field when the branded host
+      # began proxying the Worker's row, so every platform that polled after that change read "no
+      # generation to wait for" about a release that was already published and served. The route's own
+      # version is the answer when there is no generation to compare, and ?refresh=1 is what keeps a
+      # five-minute edge cache from being reported as the feed's state.
+      echo "$os: offers $VERSION; the body carries no generated timestamp, so the version it offers is the answer"
+      continue
+    fi
+    if [ "$(epoch "$gen")" -lt "$(epoch "$PUBLISHED")" ]; then
       # The version string matching is not the landing: this body was generated before the release
       # existed, so it is describing some other build.
       echo "$os: offers $VERSION but the feed was generated at $gen, before this release was published at $PUBLISHED"
@@ -73,7 +83,11 @@ for round in $(seq 1 "$ROUNDS"); do
     if all_offer; then
       for os in "${ROUTES[@]}"; do printf -- '--- %s\n%s\n' "$os" "${last[$os]}"; done
       echo "the routes offer $VERSION for: ${ROUTES[*]}"
-      echo "feed generation: ${newest_gen:-unknown}, at or after the release's publish time $PUBLISHED"
+      if [ -n "$newest_gen" ]; then
+        echo "feed generation: $newest_gen, at or after the release's publish time $PUBLISHED"
+      else
+        echo "feed generation: not in the route body, so the version each route offers is what this judged"
+      fi
       if [ -n "$rebuild_outcome" ]; then
         echo "feed rebuild was requested first: $rebuild_outcome at $rebuild_at"
       fi
@@ -99,8 +113,12 @@ done
 
 for os in "${ROUTES[@]}"; do printf -- '--- %s (last read)\n%s\n' "$os" "${last[$os]:-}"; done
 echo "the routes still do not offer $VERSION for: ${ROUTES[*]}"
-echo "generation waited for: one at or after $PUBLISHED (this release's publish time)"
-echo "newest generation seen: ${newest_gen:-none readable}"
+if [ -n "$newest_gen" ]; then
+  echo "generation waited for: one at or after $PUBLISHED (this release's publish time)"
+  echo "newest generation seen: $newest_gen"
+else
+  echo "generation: the route body carries none, so this judged the version each route offers"
+fi
 echo "feed rebuild: ${rebuild_outcome:-none} at $rebuild_at"
 echo "a rebuild that could not be requested or that has not landed yet is a lag, not a broken build:"
 echo "the artifacts above are uploaded and the release names them; the feed is behind them."
