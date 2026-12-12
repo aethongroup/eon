@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var SK='eon_v1',PK='eon_keys_v1',LK='eon_lang',TK='eon_theme';
+var SK='eon_v1',PK='eon_keys_v1',LK='eon_lang',TK='eon_theme',LOK='eon_look';
 var $=function(s,r){return (r||document).querySelector(s)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 /* No stored choice: the device's own language decides. Exact tag first (ar-EG finds ar-EG if we ship
@@ -112,8 +112,8 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.90';
-var RELEASE='1.12.20';    /* the release number; the build counter above is not one */
+var VER='0.91';
+var RELEASE='1.12.21';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -405,26 +405,117 @@ function callsLine(){
   if(!sharedCalls||sharedCalls.expiry<=Date.now())return '';
   return '<div class="mu sm cnt">'+L('Calls left today: {n}').replace('{n}', '<bdi>'+sharedCalls.remaining+'</bdi>')+'</div>';
 }
+/* ---------- the two looks ----------
+   A look is the arrangement of the home screen, not a second app: the same entities, the same audit
+   feed, the same actions, one setting apart. «المظهر» stays what it always was (light/dark); «الشكل»
+   is which of the two arrangements the home screen draws. It applies on the next render, the way the
+   theme already does - no relaunch, because a setting that needs one is a setting people stop using. */
+function look(){try{return localStorage.getItem(LOK)==='1'?'1':'2'}catch(e){return '2'}}
+/* The readings, computed from the store rather than typed. A number printed beside rows has to be the
+   rows' own number, or it is decoration pretending to be a measurement:
+   حمل عصبي - today's brain calls used over today's daily caps, summed over your entities. budget() is
+     the same call the chat path makes, so this is the number that decides whether a turn can be sent.
+   كيانات نشطة - entities in the ACTIVE state.
+   مهام جارية - squad missions that have not produced a result yet: a mission is in flight until its
+     squad runs.
+   بانتظارك - entities that need you: quarantined after a failed validation, or still a draft. */
+function lkData(){
+  var es=list(),act=0,used=0,cap=0,wait=0,tasks=0,sq=0;
+  es.forEach(function(e){
+    budget(e);
+    if(e.lifecycle==='ACTIVE')act++;
+    else if(e.lifecycle==='QUARANTINED'||e.lifecycle==='DRAFT'||e.lifecycle==='VALIDATING')wait++;
+    used+=(e.usage&&e.usage.n)||0;
+    cap+=(e.limits&&e.limits.daily_calls)||0;
+  });
+  Object.keys(DB.squads||{}).forEach(function(k){var q=DB.squads[k];if(!q)return;sq++;if(q.mission&&!(q.runs&&q.runs.length))tasks++});
+  return {es:es,n:es.length,act:act,wait:wait,tasks:tasks,sq:sq,load:cap?Math.round(used/cap*100):0};
+}
+/* One entity's share of its own daily brain budget, which is what its bar and its ring draw. */
+function lkLoad(e){budget(e);var cap=(e.limits&&e.limits.daily_calls)||0,use=(e.usage&&e.usage.n)||0;return cap?Math.max(0,Math.min(100,Math.round(use/cap*100))):0}
+function lkPct(v){return v+(lang==='ar'?'\u066a':'%')}
+/* A ring's arc is that reading's own fraction of its own whole. A count has no whole of its own, so it
+   is drawn against the entities it is drawn beside rather than as a full ring, which would read as
+   100% of something that was never measured. */
+function lkRing(v,whole,big,label,ac){
+  var p=whole>0?Math.max(0,Math.min(1,v/whole)):0,r=30,c=2*Math.PI*r;
+  return '<div class="rg"><div class="rgd"><svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">'+
+    '<circle cx="36" cy="36" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="6"/>'+
+    '<circle cx="36" cy="36" r="'+r+'" fill="none" stroke="'+(ac||'var(--c1)')+'" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+(c*(1-p)).toFixed(1)+'" transform="rotate(-90 36 36)"/></svg>'+
+    '<b>'+big+'</b></div><span>'+label+'</span></div>'
+}
+/* The live pill reads the connection the app actually has, not a decoration: online says مباشر,
+   offline says غير متصل, which is the state the brain calls fail in. */
+function lkLive(){return '<div class="lk-top"><span class="lklive'+(navigator.onLine?'':' off')+'"><i></i>'+L(navigator.onLine?'LIVE':'OFFLINE')+'</span></div>'}
+function lkFeed(n){
+  var rows=DB.audit.slice(0,n).map(function(a){
+    var e=DB.entities[a.e];
+    return '<div class="lfi"><b style="color:'+(e?accent(e.id):'var(--mu)')+'">'+esc(e?e.name:'-')+'</b><span class="mu sm">'+esc(AK(a.k))+'</span><em class="mu sm">'+ago(a.ts)+'</em></div>'
+  }).join('');
+  return '<div class="lk-card"><h3 aria-level="2">'+L('Live feed')+'</h3>'+(rows||'<div class="mu sm">'+L('No events yet.')+'</div>')+'</div>'
+}
+/* Both looks end on the same pair of controls, drawn the same way: the solid pill with the top
+   highlight and the bottom shadow, and the square ghost beside it. The pill asks the entity you used
+   last; with nothing created yet it says what the same press will do instead of naming a chat that
+   does not exist. */
+function lkBottom(d){
+  var top=null,i;
+  for(i=0;i<d.es.length;i++){if(d.es[i].lifecycle==='ACTIVE'){top=d.es[i];break}}
+  if(!top)top=d.es[0]||null;
+  var main=top?('<a class="lk-main" href="#/e/'+top.id+'" data-go="'+top.id+':chat">'+L('Ask your entity')+'</a>'):('<a class="lk-main" href="#/new">'+L('Create an EON')+'</a>');
+  var ghost=top?('<a class="lk-ghost" href="#/new" aria-label="'+L('Create an EON')+'" title="'+L('Create an EON')+'">'+ic('plus')+'</a>'):('<a class="lk-ghost" href="#/net" aria-label="'+L('Open network')+'" title="'+L('Open network')+'">'+ic('net')+'</a>');
+  return '<div class="lk-bot">'+main+ghost+'</div>'
+}
+/* Look ١, غرفة العمليات: three rings, one row per entity with its load bar, three events. */
+function lkOne(d){
+  var rows=d.es.map(function(e){
+    var p=lkLoad(e),ac=accent(e.id),tr=(e.traits&&e.traits[0])||(e.skills&&e.skills[0])||'';
+    return '<a class="lke" href="#/e/'+e.id+'"><span class="lkav" style="color:'+ac+'">'+BRAIN+'</span>'+
+      '<span class="lkeb"><b>'+esc(e.name)+'</b><small>'+esc(String(tr))+'</small></span>'+
+      '<span class="lkbar"><i style="width:'+p+'%;background:'+ac+'"></i></span><em>'+lkPct(p)+'</em></a>'
+  }).join('')||'<div class="mu sm">'+L('No entities yet. Create the first one.')+'</div>';
+  return lkLive()+
+    '<div class="lk-rings">'+lkRing(d.load,100,lkPct(d.load),L('Neural load'))+lkRing(d.act,d.n,d.act,L('Active entities'))+lkRing(d.tasks,d.sq,d.tasks,L('Running tasks'))+'</div>'+
+    '<div class="lk-card"><h3 aria-level="2">'+L('Entities')+'</h3><div class="lkes">'+rows+'</div></div>'+
+    lkFeed(3)+lkBottom(d)
+}
+/* Look ٢, الميكس, and the default: the readings as three chips, the graph in the middle with each node
+   carrying its own load bar and percentage inside the circle, one line under it, two events. */
+function lkTwo(d){
+  var es=d.es.slice(0,4),n=es.length,cx=160,cy=130,R=n>1?92:0,edge='',nodes='',i;
+  for(i=0;i<n;i++){
+    var a=(-90+i*(360/Math.max(n,1)))*Math.PI/180,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a),p=lkLoad(es[i]),ac=accent(es[i].id);
+    var X=x.toFixed(1),Y=y.toFixed(1),barw=(36*p/100).toFixed(1);
+    edge+='<line x1="'+cx+'" y1="'+cy+'" x2="'+X+'" y2="'+Y+'" stroke="var(--line)" stroke-width="1"/>';
+    nodes+='<a href="#/e/'+es[i].id+'" aria-label="'+esc(es[i].name)+' '+lkPct(p)+'"><circle cx="'+X+'" cy="'+Y+'" r="34" fill="var(--bg2)" stroke="'+ac+'" stroke-width="1.5"/>'+
+      '<text x="'+X+'" y="'+(y-2).toFixed(1)+'" text-anchor="middle" fill="'+ac+'" font-size="13" font-weight="700">'+lkPct(p)+'</text>'+
+      '<rect x="'+(x-18).toFixed(1)+'" y="'+(y+6).toFixed(1)+'" width="36" height="3.5" rx="1.75" fill="var(--line)"/>'+
+      '<rect x="'+(x-18).toFixed(1)+'" y="'+(y+6).toFixed(1)+'" width="'+barw+'" height="3.5" rx="1.75" fill="'+ac+'"/>'+
+      '<text x="'+X+'" y="'+(y+56).toFixed(1)+'" text-anchor="middle" fill="var(--tx)" font-size="10">'+esc(es[i].name)+'</text></a>';
+  }
+  var hub='<circle cx="'+cx+'" cy="'+cy+'" r="26" fill="none" stroke="var(--c1)" stroke-width="1.5"/><text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" fill="var(--c1)" font-size="11" letter-spacing="2">EON</text>';
+  var line=L('Entities')+' '+d.n+' · '+L('Swarm tasks')+' '+d.tasks+' · '+L('Neural load')+' '+lkPct(d.load);
+  var chips=[['Neural load',lkPct(d.load)],['Running tasks',d.tasks],['Waiting for you',d.wait]].map(function(c){
+    return '<div class="lkc"><span>'+L(c[0])+'</span><b>'+c[1]+'</b></div>'
+  }).join('');
+  return lkLive()+'<div class="lk-chips">'+chips+'</div>'+
+    '<div class="lk-graph"><svg viewBox="0 0 320 262" width="100%" role="group" aria-label="'+esc(line)+'">'+edge+hub+nodes+'</svg></div>'+
+    '<div class="lk-line mu sm">'+esc(line)+'</div>'+
+    lkFeed(2)+lkBottom(d)
+}
 function vHome(){
-  var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
-  var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</b><small>'+esc(AT(a.t))+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.')+'</div>';
+  var d=lkData(),one=look()==='1',firstRun=!d.n;
+  var mems=d.es.reduce(function(a,e){return a+e.mem.length},0);
   var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.')+'</div>';
-  var cards=es.slice(0,6).map(agentCard).join('');
-  /* First run: a person who opens this with nothing yet used to see four zeroes and "No entities
-     yet. Create the first one." before anything that showed what the app is for. The starter
-     gallery was already on the page, one scroll down. Nothing is created for them and no look
-     changes - the gallery simply comes first when there is nothing else to show. */
-  var firstRun=!es.length;
-  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="clk" id="clk">--:--</span></div>'+
-   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · <bdi>'+RELEASE+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div>'+dlHero()+'</div>'+
-   (firstRun?'':'<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('pulse')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('mem')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('msg')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div>')+'</div>'+
+  var qc='<a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a>';
+  /* First run keeps the starter gallery first: a person who opens this with nothing yet gets something
+     that shows what the app is for, and both looks keep it in the same place. */
+  return '<div class="dh"><div class="lk lk'+(one?'1':'2')+'">'+(one?lkOne(d):lkTwo(d))+'</div>'+
    (firstRun?starterCards():'')+
-   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Entities')+'</h3></div>'+(cards||(firstRun?'':'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'))+
-   '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network')+'</a></div>'+
-   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Audit')+'</h3></div><p class="mu sm" style="margin:0 0 8px">'+L('Entities')+': '+[L('Lifecycle'),L('Permissions'),L('Memory')].join(lang==='ar'?'، ':', ')+'</p>'+feed+'</div>'+
-   dlCard()+'<div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+'<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+
-   '</div><div class="dh-c"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3><a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a></div>'+
-   acct()+'</div></div>'
+   '<div class="dh-a"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3>'+qc+'</div></div>'+
+   '<div class="dh-b"><div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+
+   '<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+dlCard()+'</div>'+
+   '<div class="dh-c"><div class="card">'+dlHero()+'<div class="mu sm">'+L('Memories')+': '+mems+' · '+L('EONP messages')+': '+DB.msgs.length+'</div></div>'+acct()+'</div></div>'
 }
 function acct(){
   var si=!!tok();
@@ -769,9 +860,39 @@ function instBind(){
    NETWORK, EVOLUTION and GOVERNANCE in English in every language. Try the key as written, then the same word in
    its one-key form, and put the capitals back on the translation. */
 function layerT(k){var v=T(k);if(v!==k&&v!==fb(k))return v;var c=k.charAt(0)+k.slice(1).toLowerCase();var w=T(c);if(w===c||w===fb(c))return v;try{return w.toLocaleUpperCase(lang)}catch(e){return w.toUpperCase()}}
+/* «الشكل» and «المظهر» as two rows in one settings card. The theme already had a header button, and
+   that button is the first control the header drops when the row runs out of room, so the row is not a
+   second way to do the same thing - it is the way that survives a narrow screen. Both rows write and
+   re-render, so a switch lands on the screen it changes, without a relaunch. */
+function vAppear(){
+  var seg=function(id,opts,cur){
+    return '<div class="seg" id="'+id+'" role="group">'+opts.map(function(o){
+      return '<button type="button" data-v="'+o[0]+'" aria-pressed="'+(o[0]===cur?'true':'false')+'"'+(o[0]===cur?' class="on"':'')+'>'+o[1]+'</button>'
+    }).join('')+'</div>'
+  };
+  return '<div class="card" id="apc"><h3 aria-level="2">'+L('Settings')+'</h3>'+
+    '<div class="tg"><div><b class="sm">'+L('Theme')+'</b></div>'+seg('apTh',[['dark',L('Dark')],['light',L('Light')]],theme())+'</div>'+
+    '<div class="tg"><div><b class="sm">'+L('Look')+'</b><div class="mu sm">'+L('The arrangement of the home screen. Same entities, same feed, same actions.')+'</div></div>'+seg('apLk',[['1',L('Operations room')],['2',L('The mix')]],look())+'</div>'+
+    '</div>'
+}
+function lookBind(){
+  var i,th=document.getElementById('apTh'),lk=document.getElementById('apLk');
+  var wire=function(box,key,named){
+    if(!box)return;
+    var b=box.querySelectorAll('[data-v]');
+    for(i=0;i<b.length;i++)(function(el){
+      el.onclick=function(){
+        try{localStorage.setItem(key,el.getAttribute('data-v'))}catch(e){}
+        if(named)toast(L(el.getAttribute('data-v')==='1'?'Operations room':'The mix'));
+        render()
+      }
+    })(b[i])
+  };
+  wire(th,TK,false);wire(lk,LOK,true)
+}
 function vAbout(){
   var layers=[['EXPERIENCE','dashboard, chat, network map','live'],['IDENTITY','Ed25519 keys, signed messages','live'],['GENESIS','genome, validation, lineage','live'],['COGNITION','free AI chain, bounded','live'],['MEMORY','4 types, export and delete','live'],['RUNTIME','per-entity limits, pause, quarantine','partial'],['NETWORK','EONP/1.0 tasks and results','live'],['EVOLUTION','proposals, tests, rollback','live'],['GOVERNANCE','permissions, audit, human approval','live'],['RELATIONSHIPS','account-scoped entity links and requests','live'],['FEDERATION','signed cross-server connection requests','partial']];
-  return '<h1>'+L('What is v0')+'</h1><div class="card"><div class="sm"><b>EON '+RELEASE+'</b> · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
+  return '<h1>'+L('What is v0')+'</h1>'+vAppear()+'<div class="card"><div class="sm"><b>EON '+RELEASE+'</b> · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+T('Eleven layers')+'</h3>'+layers.map(function(l,i){return '<div class="tg"><div><b class="sm">'+((i+1)<10?'0':'')+(i+1)+' '+layerT(l[0])+'</b><div class="mu sm">'+T(l[1])+'</div></div><span class="pill '+(l[2]==='live'?'s-ACTIVE':'s-PAUSED')+'">'+stT(l[2])+'</span></div>'}).join('')+'</div>'+
   '<div class="card"><h3 aria-level="2">'+L('Not yet')+'</h3><div class="sm mu">'+L('Full federation remains partial: signed cross-server connection requests are supported, while direct messaging, ownership transfer, reputation scoring, real tool use by entities (all external actions are locked), and multi-user organizations are not yet implemented. The charter separates proven tech from research goals; so does this page: nothing here claims consciousness or real autonomy.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+L('Your data')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.')+'</div></div>'+vPerm()+vBackup()+vInstall()
@@ -1155,7 +1276,7 @@ function render(){
   var sc=window.scrollY;takeAccount();app.innerHTML=shell(inner,route);a11yFix(app);mountAccount();
   $('#bT').onclick=function(){var c=localStorage.getItem(TK)||'system';localStorage.setItem(TK,theme()==='light'?'dark':'light');render()};
   $('#bL').onclick=openLangs;
-  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();instBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
+  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();instBind();lookBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
   if(h==='#/relations'&&tok()&&!relState.loaded&&!relState.loading){relState.loading=true;relLoad().then(render)}if(h==='#/messages'&&tok()&&!msgState.loading&&!msgState.items.length){msgState.loading=true;msgLoad().then(render)}if(h==='#/governance'&&tok()&&!govState.loading&&!govState.reports.length){govState.loading=true;govLoad().then(render)}if(h==='#/federation'&&tok()&&!fedState.loading&&!fedState.profiles.length){fedState.loading=true;fedLoad().then(render)}
   window.scrollTo(0,h.indexOf('#/e/')===0?sc:sc);try{fitBottom()}catch(e){}try{fitAccount()}catch(e){}
 }

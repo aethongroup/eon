@@ -522,3 +522,67 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
  .chat .m{max-width:min(720px,88%)}
  .toast{bottom:calc(var(--ch) + var(--fh) + var(--kb) + 16px)}
 }
+
+/* ---------- the two looks (home) ----------
+   One surface, two arrangements, one set of numbers behind them. These styles are written once and used
+   by both looks, so the pair cannot drift apart in radius, spacing or depth: the readings, the cards,
+   the feed and the bottom pair are the same objects in each. Depth is the family's: a hairline border, one
+   inset highlight on the top edge, and a shadow under the bottom edge. */
+.lk{grid-column:1/-1;min-width:0;margin:0 0 14px}
+.lk-top{display:flex;justify-content:flex-end;margin:0 0 10px}
+.lklive{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.1em;font-weight:700;
+  color:var(--c1);background:var(--glass);border:1px solid var(--glass-line);border-radius:99px;padding:4px 10px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.lklive i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.lklive.off{color:var(--mu)}
+.lklive.off i{background:var(--bad);box-shadow:none}
+.lk-rings{display:flex;gap:8px;margin:0 0 12px}
+.rg{flex:1 1 0;min-width:0;text-align:center;background:var(--glass);border:1px solid var(--glass-line);border-radius:18px;
+  padding:10px 6px;backdrop-filter:blur(10px) saturate(1.15);-webkit-backdrop-filter:blur(10px) saturate(1.15);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 12px 24px -20px rgba(0,0,0,.9)}
+.rgd{position:relative;width:72px;height:72px;margin:0 auto}
+.rgd svg{display:block}
+.rgd b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--tx)}
+.rg>span{display:block;margin-top:6px;font-size:10.5px;line-height:1.25;color:var(--mu)}
+.lk-card{background:var(--glass);border:1px solid var(--glass-line);border-radius:18px;padding:14px;margin:0 0 12px;
+  backdrop-filter:blur(12px) saturate(1.15);-webkit-backdrop-filter:blur(12px) saturate(1.15);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.lk-card h3{margin:0 0 10px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--c1);font-weight:700}
+.lkes{display:block}
+.lke{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.lke:first-child{border-top:0}
+.lkav{flex:0 0 30px;width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 34%,transparent)}
+.lkav svg{width:16px;height:16px}
+.lkeb{flex:1 1 auto;min-width:0}
+.lkeb b{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lkeb small{display:block;font-size:11px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lkbar{flex:0 0 74px;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.lkbar i{display:block;height:100%;border-radius:99px}
+.lke em{flex:0 0 34px;text-align:end;font-style:normal;font-size:11.5px;font-weight:700;color:var(--tx)}
+.lk-chips{display:flex;gap:8px;margin:0 0 12px}
+.lkc{flex:1 1 0;min-width:0;background:var(--glass);border:1px solid var(--glass-line);border-radius:16px;padding:10px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.lkc span{display:block;font-size:10px;color:var(--mu);line-height:1.2}
+.lkc b{display:block;font-size:19px;font-weight:700;margin-top:4px;color:var(--tx)}
+.lk-graph{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;padding:6px;margin:0 0 8px;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.lk-graph svg{display:block;width:100%;height:auto}
+.lk-line{text-align:center;margin:0 0 12px}
+.lfi{display:flex;align-items:baseline;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.lfi:first-of-type{border-top:0}
+.lfi b{font-size:12.5px;font-weight:600;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lfi span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lfi em{flex:0 0 auto;font-style:normal}
+.lk-bot{display:flex;gap:10px;align-items:stretch;margin:2px 0 6px}
+.lk-main{flex:1 1 auto;min-height:50px;display:inline-flex;align-items:center;justify-content:center;border-radius:99px;
+  background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--on);font-weight:700;font-size:14.5px;text-decoration:none;
+  padding:0 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.16),0 10px 22px -10px var(--glow)}
+.lk-ghost{flex:0 0 50px;width:50px;height:50px;display:inline-flex;align-items:center;justify-content:center;border-radius:16px;
+  background:var(--glass);border:1px solid var(--glass-line);color:var(--tx);text-decoration:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 18px -12px rgba(0,0,0,.8);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.lk-main:active,.lk-ghost:active{transform:translateY(1px)}
+.seg{display:inline-flex;gap:3px;padding:3px;border-radius:12px;background:var(--glass);border:1px solid var(--glass-line)}
+.seg button{background:transparent;border:0;border-radius:9px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--mu);cursor:pointer}
+.seg button.on{background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--on)}
+.seg button:focus-visible{outline:2px solid var(--c1);outline-offset:2px}

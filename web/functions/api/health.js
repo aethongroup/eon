@@ -1,6 +1,6 @@
 import { J } from '../_lib.js';
-export const VERSION = '0.90';   // build counter, not the product version
-export const PRODUCT = '1.12.20';  // the number the store and the download show
+export const VERSION = '0.91';   // build counter, not the product version
+export const PRODUCT = '1.12.21';  // the number the store and the download show
 // GET /api/health: for uptime monitors. Never exposes secrets, keys or database contents.
 export async function onRequestGet({ env }) {
   const checks = { database: 'unconfigured', brain: env && (env.AI || env.GROQ_KEY || env.GEMINI_KEY) ? 'configured' : 'unconfigured' };
@@ -12,6 +12,6 @@ export async function onRequestGet({ env }) {
     } catch (e) { checks.database = 'error'; }
     if (checks.database !== 'ok') ok = false;
   } else { ok = false; }
-  return J({ ok, service: 'aethon-eon', version: '1.12.20', build: VERSION, checks, time: new Date().toISOString() }, ok ? 200 : 503);
+  return J({ ok, service: 'aethon-eon', version: '1.12.21', build: VERSION, checks, time: new Date().toISOString() }, ok ? 200 : 503);
 }
 export const onRequest = () => J({ error: 'method' }, 405);
