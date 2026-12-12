@@ -401,6 +401,22 @@ if (process.argv.includes('--self-test')) {
     results.push(['a removed data-table key fails the gate', dm.status === 1 && dm.stdout.includes('missing-from-arabic'), '']);
     fs.writeFileSync(arFile, pristine);
   }
+  /* The kind namespace is read from audit() and AK(), not from L(), so a gate that reads the pack alone stays
+     green while an Arabic line prints an English word. This removes a kind from the copy's Arabic pack and
+     requires the gate to name it: the check has to be seen failing on its own namespace, not on the holes
+     beside it. */
+  let kindName = null, kindStripped = null;
+  for (const k of kinds) {
+    const stripped = pristine.replace(new RegExp('"' + esc1(k) + '": ?"[^"]*"(, )?'), '');
+    if (stripped !== pristine) { kindName = k; kindStripped = stripped; break; }
+  }
+  if (!kindStripped) results.push(['a kind name is in the arabic pack', false, 'no removable kind entry']);
+  else {
+    fs.writeFileSync(arFile, kindStripped);
+    const kr = run();
+    results.push(['a kind with no arabic entry fails the gate', kr.status === 1 && kr.stdout.includes('kind-without-arabic'), '']);
+    fs.writeFileSync(arFile, pristine);
+  }
   const provFile = path.join(copy, 'i18n/provenance.js');
   /* the lifecycle mapping's keys are written down only in that table, so a mapping value with no pack entry has
      to fail. Without this control the gate could read the table and still not use it. */
