@@ -69,7 +69,22 @@ jobs:
           # bytes was written after that commit, so the cut step failed on its first real run with nothing
           # wrong in this repository. The pin is still a commit and still the thing that decides, not a
           # branch: it just has to be a commit that carries the tools it is asked to run.
-          ref: 0f9ba295ce7d12b8c6e1f18809d95978c37a7155
+          # Moved from 0f9ba295 to f6e197b3 on 13 Dec, because the verifier pinned there grades a stale
+          # download document as a wrong redirect: it compared /version's tag with the tag in /latest's
+          # Location and called a disagreement a failure, so a document that had not rebuilt yet read as
+          # "redirects into another tag" with every release tag correct. f6e197b3 reads all three answers
+          # (/version, /latest, the document's own row and generated time) and answers 0 pass, 1 a verdict
+          # that the release is wrong, 3 could not measure. The step below reads that code and names it.
+          #
+          # The pin also carries the guard-published byte comparison, and it moved only after both proofs
+          # were reported: the real published asset against the installer its own build produced, sha256
+          # 98cf3018f3508a404496713a70b3345e03f66c2646d572fc367af39fcabded1b, PASS exit 0; one flipped
+          # byte at offset 5,000,001 of 105,764,352, published 6dd575b0d182667f39ed8ee88e2277b039dba91a44a6bc8911116055dd8a676b,
+          # FAIL exit 1 naming both hashes; and a fetch that cannot run, exit 3, saying so rather than
+          # scoring a verdict. Drift at the move: 1294 commits behind main, 428 under tools/release, of
+          # which only build-id.py (2), assert-pages-api.sh (1) and publish-web-release.mjs (1) are tools
+          # this deploy runs; deploy-guard.mjs was unchanged.
+          ref: f6e197b33f78e5802785aea90135e338dcc3c4a2
           path: pinned
       - uses: actions/setup-node@v4
         with:
