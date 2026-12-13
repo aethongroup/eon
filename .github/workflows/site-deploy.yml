@@ -212,7 +212,27 @@ jobs:
           # looking, wrong, and no error anywhere. This fails on a 5xx, a 404, a text/html content-type, or
           # a body that opens like an HTML document, and it exits 3 rather than 0 when it cannot fetch
           # itself, so a broken paste cannot look like a pass.
-          bash pinned/tools/release/assert-pages-api.sh "$SITE" /api/health --expect-json
+          #
+          # It is given the same patience the preview check above gets, because it runs seconds after the
+          # promotion: on 2026-12-13 at 18:16Z the promoted deployment answered /api/health with a 404 and
+          # the shell page one second after wrangler reported the deployment complete, while the same route
+          # had answered as data at 09:33Z. A single fetch cannot tell "the Functions bundle is missing"
+          # from "the alias has not moved yet", and reading the second as the first sends someone looking
+          # for a bundle that is there. Five attempts over twenty seconds, then the real failure stands -
+          # nothing here makes a genuinely absent route pass.
+          ok=0
+          for i in 1 2 3 4 5; do
+            if bash pinned/tools/release/assert-pages-api.sh "$SITE" /api/health --expect-json > /tmp/api-check.txt 2>&1; then ok=1; break; fi
+            echo "attempt $i: the API path did not answer as data yet"
+            cat /tmp/api-check.txt
+            sleep 4
+          done
+          if [ "$ok" != 1 ]; then
+            echo "FAIL: /api/health did not answer as data in five attempts over twenty seconds after the promotion"
+            cat /tmp/api-check.txt
+            exit 1
+          fi
+          cat /tmp/api-check.txt
       - name: Read the host back
         shell: bash
         run: python3 pinned/tools/site-gate.py --site "$SITE" --health /api/health --auth /auth/ --canonical datumhq.pages.dev/datum-oauth.v1.js --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token --document web/public/index.html --stamp-meta

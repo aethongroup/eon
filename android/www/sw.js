@@ -1,11 +1,11 @@
 // EON offline support. The app shell is network-first (new versions apply immediately) and falls back to
 // the cache when offline. API calls are never intercepted or cached.
-var CACHE = 'eon-d9899896-e37feda1';
+var CACHE = 'eon-450380cd-5d0c7e77';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     /* only paths that answer 200 directly. Cloudflare Pages redirects /index.html to / with a 308, and a
        redirecting entry makes cache.add reject, which would leave the offline navigation fallback empty. */
-    return Promise.all(['./', 'eon.css?v=83d49240', 'eon-open.js?v=d1fe4772', 'federation-crypto.js?v=3f1e247d', 'tracking-ar.js?v=5d49fc55', 'eon.js?v=798468b4'].map(function (u) { return c.add(u).catch(function () {}); }));
+    return Promise.all(['./', 'eon.css?v=83d49240', 'eon-open.js?v=d1fe4772', 'federation-crypto.js?v=3f1e247d', 'tracking-ar.js?v=5d49fc55', 'eon.js?v=13aabee7'].map(function (u) { return c.add(u).catch(function () {}); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
