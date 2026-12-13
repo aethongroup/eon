@@ -143,6 +143,10 @@ export function buildMetaValue(src = SRC) {
   const m = fs.readFileSync(path.join(src, 'index.html'), 'utf8').match(/<meta name="build" content="([^"]*)">/);
   return m ? m[1] : null;
 }
+export function packsMetaValue(src = SRC) {
+  const m = fs.readFileSync(path.join(src, 'index.html'), 'utf8').match(/<meta name="packs" content="([^"]*)">/);
+  return m ? m[1] : null;
+}
 export function fingerprintMetaValue(src = SRC) {
   const m = fs.readFileSync(path.join(src, 'index.html'), 'utf8').match(/<meta name="fingerprint" content="([^"]*)">/);
   return m ? m[1] : null;
@@ -160,6 +164,16 @@ export function stampBuildMeta(src = SRC, rootDir = root) {
   html = reF.test(html)
     ? html.replace(reF, `<meta name="fingerprint" content="${fp}">`)
     : html.replace(/(<meta name="build" content="[^"]*">)/, `$1\n<meta name="fingerprint" content="${fp}">`);
+  /* The language packs get their own stamp in the document, because the app loads a pack as
+     i18n/<code>.js?v=<stamp> and the service worker serves a pack from its cache first (a pack is needed
+     before the first paint, so a cache miss is a flash of English). With the wave number as that stamp, a
+     corrected translation shipped under an unchanged URL and the first open after a deploy showed the old
+     words; the content hash changes the URL whenever a pack changes, so the cache cannot answer for it. */
+  const packs = packFingerprint(src);
+  const reP = /<meta name="packs" content="[^"]*">/;
+  html = reP.test(html)
+    ? html.replace(reP, `<meta name="packs" content="${packs}">`)
+    : html.replace(/(<meta name="fingerprint" content="[^"]*">)/, `$1\n<meta name="packs" content="${packs}">`);
   fs.writeFileSync(p, html);
   return `${build}-${fp}`;
 }
@@ -225,7 +239,8 @@ const typedVersions = isMain && check ? assetVersionMismatches() : [];
 const wantBuild = JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).build;
 const stampDrift = isMain && check ? [
   ...(buildMetaValue() !== wantBuild ? [{ have: buildMetaValue(), want: wantBuild, what: 'build id' }] : []),
-  ...(fingerprintMetaValue() !== contentFingerprint() ? [{ have: fingerprintMetaValue(), want: contentFingerprint(), what: 'content fingerprint' }] : [])
+  ...(fingerprintMetaValue() !== contentFingerprint() ? [{ have: fingerprintMetaValue(), want: contentFingerprint(), what: 'content fingerprint' }] : []),
+  ...(packsMetaValue() !== packFingerprint() ? [{ have: packsMetaValue(), want: packFingerprint(), what: 'packs stamp' }] : [])
 ] : [];
 /* The wave counter lives in four literals and the stamp above pins only one of them. index.html's meta is compared
    to VERSION.json, but eon.js's VER and the health function's VERSION were compared to nothing: bump the wave in

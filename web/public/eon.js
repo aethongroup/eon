@@ -100,7 +100,7 @@ function syncLangUrl(c){
     history.replaceState(history.state,'',u.pathname+(s?'?'+s:'')+u.hash);
   }catch(e){}
 }
-function loadLang(c,cb){if(c==='en'||(window.EONTR&&window.EONTR[c])){cb();return}var e=document.createElement('script');e.src='i18n/'+c+'.js?v='+VER;e.onload=cb;e.onerror=cb;document.head.appendChild(e)}
+function loadLang(c,cb){if(c==='en'||(window.EONTR&&window.EONTR[c])){cb();return}var e=document.createElement('script');e.src='i18n/'+c+'.js?v='+((document.querySelector('meta[name=packs]')||{}).content||VER);e.onload=cb;e.onerror=cb;document.head.appendChild(e)}
 function openLangs(){if(document.getElementById('lgdlg'))return;var o=document.createElement('div');o.id='lgdlg';o.className='xo lo';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
  var LG=window.EONLANGS||[['en','English',0],['ar','العربية',1]];
  o.innerHTML='<div class="xs ls"><h3 aria-level="2">'+L('Language')+'</h3><p>'+provNote()+'</p><input id="lgq" type="search" placeholder="'+L('Search languages')+'" aria-label="'+L('Search languages')+'"><div class="ll" id="lgl"></div><div class="xb"><button class="xg" data-x="cancel">'+L('Cancel')+'</button></div></div>';
