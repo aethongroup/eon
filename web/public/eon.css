@@ -626,7 +626,13 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
   box-shadow: var(--btn-dp-hi), var(--btn-dp-edge), var(--btn-dp-hover);
 }
 
-:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):active:not(:disabled),
+/* The pressed rule has to outrank the hover rule, not just follow it. A real pointer press is also a hover, and
+   :hover:not(:disabled):not([aria-disabled="true"]) carries one more compound than :active:not(:disabled) did -
+   so on a held pointer the browser resolved the HOVER shadow and translateY(-1px), and the pressed state never
+   appeared: measured 2026-12-13 with the pointer down, computed box-shadow was the hover layer. Matching the
+   hover rule's compounds here puts both at the same specificity, and this rule is later in the file, so a press
+   wins. */
+:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):active:not(:disabled):not([aria-disabled="true"]),
 :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"])[aria-pressed="true"] {
   transform: translateY(1px);
   box-shadow: var(--btn-dp-press);
