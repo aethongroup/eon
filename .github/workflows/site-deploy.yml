@@ -231,13 +231,23 @@ jobs:
           echo "asking for the feed rebuild that writes the /latest rules at $(date -u +%H:%M:%SZ)"
           gh workflow run downloads-page.yml --repo aethongroup/aethon-desktop --ref main
           ok=0
+          rc=0
           for i in $(seq 1 12); do
-            if node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1; then ok=1; break; fi
-            echo "read $i of 12: the router has not caught up yet, waiting 15 s"
+            node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1
+            rc=$?
+            if [ "$rc" = "0" ]; then ok=1; break; fi
+            echo "read $i of 12: not resolved yet (exit $rc), waiting 15 s"
             sleep 15
           done
           if [ "$ok" != 1 ]; then
-            echo "COULD-NOT-MEASURE: the router did not resolve this release within three minutes of the rules being asked for."
+            # The verifier grades three ways and this step has to say which one it got, or a document that
+            # has not rebuilt reads as a broken release: exit 3 is "the readings disagree", exit 1 is a
+            # verdict that the release is wrong. Both are red here; only one of them is about the release.
+            if [ "$rc" = "3" ]; then
+              echo "COULD-NOT-MEASURE: the verifier could not read one answer (exit 3) within three minutes of the rules being asked for."
+            else
+              echo "FAIL: the verifier read both answers and the release does not match them (exit $rc)."
+            fi
             tail -5 /tmp/router-catchup.txt || true
             echo "The release is published and /version/eon/web names it; only the static /latest rule is behind."
             exit 1
