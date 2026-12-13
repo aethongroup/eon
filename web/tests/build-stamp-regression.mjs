@@ -1,18 +1,20 @@
-/* The served page has to say two different things, and must not blur them.
+/* The build id IS the fingerprint, and the page, the file and the bytes must say the same thing.
  *
- *   build       the build id from VERSION.json ("0.83"). This is what a deploy check compares against the disk.
- *   fingerprint eight hex digits derived from every file the shell loads. It changes with the bytes, so it can
- *               never be compared to a disk value without hashing the disk the same way, and it is not an identity.
+ * It used to be a hand-typed counter ("0.91") that a version bump moved and a deploy did not, so the one
+ * identity a person can read off the served page could not see the change it most needs to. It is now the
+ * content fingerprint: eight hex digits derived from every file the shell loads, so it cannot be typed.
  *
- * They used to be glued together in one meta called "build", which made a fingerprint look like a build identity.
- * The control plants a typed fingerprint in a copy of the tree and asserts the same comparison rejects it.
+ * What this asserts, deliberately changed from the old test: build equals fingerprint in both the meta and
+ * version.json, the value is eight hex digits, and - the control - a typed build in VERSION.json is REFUSED
+ * by expectedVersionJson rather than quietly served. The old test asserted the two were different, which was
+ * true of the design it was written for and would now be asserting the defect.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { contentFingerprint, buildMetaValue, fingerprintMetaValue } = await import(path.join(root, 'tools', 'sync-builds.mjs'));
+const { contentFingerprint, buildMetaValue, fingerprintMetaValue, expectedVersionJson } = await import(path.join(root, 'tools', 'sync-builds.mjs'));
 const src = path.join(root, 'web', 'public');
 const fails = [];
 
@@ -22,7 +24,7 @@ const fpHave = fingerprintMetaValue(src);
 const fpWant = contentFingerprint(src);
 if (!have) fails.push('index.html carries no <meta name="build">');
 else if (have !== want) fails.push(`the build meta says ${have}, VERSION.json says ${want}`);
-else if (!/^\d+\.\d+$/.test(have)) fails.push(`the build meta ${have} is not a bare build id`);
+else if (!/^[0-9a-f]{8}$/.test(have)) fails.push(`the build meta ${have} is not eight hex digits, so it is not a content fingerprint`);
 if (!fpHave) fails.push('index.html carries no <meta name="fingerprint">');
 else if (fpHave !== fpWant) fails.push(`the fingerprint meta says ${fpHave}, the served bytes produce ${fpWant}`);
 else if (!/^[0-9a-f]{8}$/.test(fpHave)) fails.push(`the fingerprint ${fpHave} is not eight hex digits`);
@@ -39,7 +41,18 @@ for (const e of fs.readdirSync(src, { withFileTypes: true })) {
 }
 fs.writeFileSync(path.join(tmp, 'index.html'), fs.readFileSync(path.join(tmp, 'index.html'), 'utf8').replace(/<meta name="fingerprint" content="[^"]*">/, '<meta name="fingerprint" content="deadbeef">'));
 if (fingerprintMetaValue(tmp) === contentFingerprint(tmp)) fails.push('the typed-fingerprint control was accepted');
+
+/* Control two, and the one that matters now: a TYPED build in VERSION.json must be refused rather than
+   served. That is the shape the product shipped for months - build "0.91" beside a real fingerprint - so a
+   check that accepts it would be accepting exactly the defect this change removes. */
+const typed = fs.mkdtempSync(path.join(os.tmpdir(), 'eon-typed-build-'));
+fs.cpSync(tmp, path.join(typed, 'web'), { recursive: true });
+fs.writeFileSync(path.join(typed, 'VERSION.json'), JSON.stringify({ product: '1.12.21', build: '0.91', versionCode: 11221 }, null, 2));
+let refused = false;
+try { expectedVersionJson(path.join(typed, 'web'), typed); } catch (e) { refused = /derived, not typed/.test(e.message); }
+if (!refused) fails.push('a typed build of 0.91 was accepted by expectedVersionJson instead of being refused');
+fs.rmSync(typed, { recursive: true, force: true });
 fs.rmSync(tmp, { recursive: true, force: true });
 
 if (fails.length) { fails.forEach(f => console.error('FAIL ' + f)); process.exit(1); }
-console.log(`build stamp: build id ${have} from VERSION.json, fingerprint ${fpHave} derived from the served bytes, and a typed fingerprint is rejected`);
+console.log(`build stamp: build ${have} IS the fingerprint of the served bytes, the page and version.json agree, a typed fingerprint is rejected, and a typed build of 0.91 is refused`);
