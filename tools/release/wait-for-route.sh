@@ -55,8 +55,17 @@ all_offer() {
       continue
     fi
     gen=$(printf '%s\n' "$feed" | sed -n 's/.*"generated": *"\([^"]*\)".*/\1/p' | head -1)
-    if [ -n "$gen" ] && [ "$(epoch "$gen")" -gt "$(epoch "${newest_gen:-1970-01-01T00:00:00Z}")" ]; then
-      newest_gen=$gen
+    # No default for newest_gen. It used to be "${newest_gen:-1970-01-01T00:00:00Z}", which made a route that
+    # carries no readable stamp compare as older than every possible generation: the wait then either returned at
+    # once or never, and neither of those said which. A missing value is not a date, and the epoch of "not set" is
+    # not zero - it is a thing this cannot compare, which is said below rather than assumed.
+    if [ -n "$gen" ]; then
+      gen_s=$(epoch "$gen")
+      if [ "$gen_s" = "0" ]; then
+        echo "$os: the body's generated timestamp '$gen' cannot be read as a date, so this route's generation is not counted"
+      elif [ -z "$newest_gen" ] || [ "$gen_s" -gt "$(epoch "$newest_gen")" ]; then
+        newest_gen=$gen
+      fi
     fi
     if [ -z "$gen" ]; then
       # A body with no generated timestamp cannot be dated, and an undateable body used to fail this
