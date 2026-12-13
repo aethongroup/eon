@@ -203,7 +203,12 @@ export function computeCacheName(src = SRC, rootDir = root) {
   /* Keyed off the fingerprint, not off a number someone typed: the cache a browser holds then names the
      bytes it holds, so a deploy that changes nothing keeps the cache and a deploy that changes anything
      cannot keep it. */
-  return `eon-${contentFingerprint(src)}-${h.digest('hex').slice(0, 8)}`;
+  /* Shape `eon-v<fingerprint>`, not `eon-<fingerprint>-<hash>`: the APK lane reads this name with a shape
+     check of its own (aethon-desktop tools/sync-builds.mjs accepts `eon-<digits.dots>-<8hex>` or `eon-v<id>`)
+     and refused the two-part form on 2026-12-13 - the Android build stopped at its stamp step with
+     "version.json names no usable cache". One name, one shape both readers agree on; the fingerprint alone
+     is enough because it covers every file the shell loads. */
+  return `eon-v${contentFingerprint(src)}`;
 }
 
 export function stampCacheName(src = SRC, rootDir = root) {
