@@ -1,5 +1,5 @@
 import { J } from '../_lib.js';
-export const VERSION = '0.91';   // build counter, not the product version
+export const VERSION = 'd9899896';   // build counter, not the product version
 export const PRODUCT = '1.12.21';  // the number the store and the download show
 // GET /api/health: for uptime monitors. Never exposes secrets, keys or database contents.
 export async function onRequestGet({ env }) {

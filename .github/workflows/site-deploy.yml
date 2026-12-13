@@ -135,35 +135,17 @@ jobs:
       - name: The page carries the build it was cut from
         shell: bash
         run: |
-          # meta-build carried the web build counter (0.91), which a version bump moves and a deploy does
-          # not. EON moved twice within an hour on 13 Dec and the one identity a person can read off the
-          # served page could not see either move; every other product publishes a build id there. The id
-          # is derived from the tree's own bytes, and build-id.py blanks this meta before hashing (the
-          # index.html pass in _hash_files), so stamping the id into the meta cannot move the id it
-          # names - and the second derivation below proves that on every deploy rather than assuming it.
-          ID=$(python3 pinned/tools/release/build-id.py eon --from-tree web/public)
-          if [ -z "$ID" ]; then
-            echo "FAIL: build-id.py answered nothing for eon, so there is no id to stamp"
+          # The build id is the content fingerprint, derived by tools/derive-build.mjs and committed, so this
+          # step no longer stamps anything: it proves the committed tree's meta, version.json, fingerprint and
+          # cache name all agree with the bytes about to be served. A check that can fail, not a write.
+          node tools/sync-builds.mjs --check
+          ID=$(node -p "require('./web/public/version.json').build")
+          FP=$(node -p "require('./web/public/version.json').fingerprint")
+          if [ "$ID" != "$FP" ]; then
+            echo "FAIL: version.json says build $ID but fingerprint $FP - the build id must be the fingerprint"
             exit 1
           fi
-          python3 - "$ID" <<'PY'
-          import re, sys
-          p = 'web/public/index.html'
-          s = open(p, encoding='utf-8').read()
-          m = re.search(r'<meta name="build" content="([^"]*)">', s)
-          if not m:
-              sys.exit('FAIL: index.html carries no meta name="build", so there is nothing to stamp')
-          was = m.group(1)
-          s = s[:m.start(1)] + sys.argv[1] + s[m.end(1):]
-          open(p, 'w', encoding='utf-8').write(s)
-          print('meta build: %s -> %s' % (was, sys.argv[1]))
-          PY
-          AFTER=$(python3 pinned/tools/release/build-id.py eon --from-tree web/public)
-          if [ "$AFTER" != "$ID" ]; then
-            echo "FAIL: stamping moved the build id from $ID to $AFTER, so the meta is not blanked from the hash and every id would chase its own stamp"
-            exit 1
-          fi
-          echo "the id is unchanged by its own stamp: $AFTER"
+          echo "build $ID is the fingerprint of the served bytes"
           echo "EON_WEB_BUILD=$ID" >> "$GITHUB_ENV"
       - name: Deploy, with the Functions beside the site
         shell: bash

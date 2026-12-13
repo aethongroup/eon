@@ -114,11 +114,26 @@ export function stampPrecache(src = SRC) {
    - the CONTENT FINGERPRINT (eight hex digits), which comes from the bytes and cannot be compared to anything on
      disk without hashing the disk the same way.
    They used to be glued together in one meta called "build", which made a fingerprint look like a build identity. */
+/* The build id is this fingerprint, so the one thing it must not do is move because we stamped it: eon.js
+   carries the id in `var VER='...'`, and eon.js is inside the hashed tree. That literal is blanked before
+   hashing, the same way build-id.py blanks a product's id-bearing field - so the value is derived from the
+   bytes that do not contain it, and writing it back cannot chase itself. */
+const ID_LITERALS = [
+  { rel: 'eon.js', re: /\bvar VER='[^']*'/ }
+];
+function blankedForHash(rel, data) {
+  let text = data.toString('utf8');
+  for (const l of ID_LITERALS) {
+    if (l.rel !== rel) continue;
+    text = text.replace(l.re, m => m.replace(/'[^']*'/, "'vID'"));
+  }
+  return Buffer.from(text, 'utf8');
+}
 export function contentFingerprint(src = SRC) {
   const h = crypto.createHash('sha256');
   for (const rel of walk(src).sort()) {
     if (rel === 'sw.js' || rel === 'index.html' || rel === 'version.json') continue;
-    h.update(rel); h.update('\0'); h.update(fs.readFileSync(path.join(src, rel)));
+    h.update(rel); h.update('\0'); h.update(blankedForHash(rel, fs.readFileSync(path.join(src, rel))));
   }
   return h.digest('hex').slice(0, 8);
 }
@@ -185,8 +200,10 @@ export function computeCacheName(src = SRC, rootDir = root) {
     if (rel === 'sw.js' || rel === 'version.json') continue;
     h.update(rel); h.update('\0'); h.update(fs.readFileSync(path.join(src, rel)));
   }
-  const build = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8')).build;
-  return `eon-${build}-${h.digest('hex').slice(0, 8)}`;
+  /* Keyed off the fingerprint, not off a number someone typed: the cache a browser holds then names the
+     bytes it holds, so a deploy that changes nothing keeps the cache and a deploy that changes anything
+     cannot keep it. */
+  return `eon-${contentFingerprint(src)}-${h.digest('hex').slice(0, 8)}`;
 }
 
 export function stampCacheName(src = SRC, rootDir = root) {
@@ -209,6 +226,12 @@ export function stampCacheName(src = SRC, rootDir = root) {
    nothing - so this file is written at stamp time rather than produced on the fly. */
 export function expectedVersionJson(src = SRC, rootDir = root) {
   const v = JSON.parse(fs.readFileSync(path.join(rootDir, 'VERSION.json'), 'utf8'));
+  /* build IS the fingerprint now. Asserting it here is what stops the two drifting back apart: if someone
+     types a build into VERSION.json, this file stops describing its own bytes and says so. */
+  const fp = contentFingerprint(src);
+  if (String(v.build) !== fp) {
+    throw new Error(`VERSION.json says build ${v.build} but the served bytes fingerprint to ${fp} - run "node tools/derive-build.mjs" (the build id is derived, not typed)`);
+  }
   /* Keys say what they hold. An earlier shape had "product" holding a version and "name" holding the
      product, which reads fine until a shared reader takes .product as the product name - it would not
      error, it would compare a version to a name. version and build stay separate: one is the product's
@@ -216,8 +239,8 @@ export function expectedVersionJson(src = SRC, rootDir = root) {
   return {
     product: 'eon',
     version: v.product,
-    build: v.build,
-    fingerprint: contentFingerprint(src),
+    build: fp,
+    fingerprint: fp,
     packs: packFingerprint(src),
     cache: computeCacheName(src, rootDir)
   };
