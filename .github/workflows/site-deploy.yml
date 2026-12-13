@@ -132,6 +132,39 @@ jobs:
           # web/public, at a commit on origin/main, carrying the version.json this repository commits.
           git fetch --no-tags --quiet origin main
           node pinned/tools/release/deploy-guard.mjs --project aethon-eon --dir web/public --stamp "$GITHUB_SHA"
+      - name: The page carries the build it was cut from
+        shell: bash
+        run: |
+          # meta-build carried the web build counter (0.91), which a version bump moves and a deploy does
+          # not. EON moved twice within an hour on 13 Dec and the one identity a person can read off the
+          # served page could not see either move; every other product publishes a build id there. The id
+          # is derived from the tree's own bytes, and build-id.py blanks this meta before hashing (the
+          # index.html pass in _hash_files), so stamping the id into the meta cannot move the id it
+          # names - and the second derivation below proves that on every deploy rather than assuming it.
+          ID=$(python3 pinned/tools/release/build-id.py eon --from-tree web/public)
+          if [ -z "$ID" ]; then
+            echo "FAIL: build-id.py answered nothing for eon, so there is no id to stamp"
+            exit 1
+          fi
+          python3 - "$ID" <<'PY'
+          import re, sys
+          p = 'web/public/index.html'
+          s = open(p, encoding='utf-8').read()
+          m = re.search(r'<meta name="build" content="([^"]*)">', s)
+          if not m:
+              sys.exit('FAIL: index.html carries no meta name="build", so there is nothing to stamp')
+          was = m.group(1)
+          s = s[:m.start(1)] + sys.argv[1] + s[m.end(1):]
+          open(p, 'w', encoding='utf-8').write(s)
+          print('meta build: %s -> %s' % (was, sys.argv[1]))
+          PY
+          AFTER=$(python3 pinned/tools/release/build-id.py eon --from-tree web/public)
+          if [ "$AFTER" != "$ID" ]; then
+            echo "FAIL: stamping moved the build id from $ID to $AFTER, so the meta is not blanked from the hash and every id would chase its own stamp"
+            exit 1
+          fi
+          echo "the id is unchanged by its own stamp: $AFTER"
+          echo "EON_WEB_BUILD=$ID" >> "$GITHUB_ENV"
       - name: Deploy, with the Functions beside the site
         shell: bash
         env:
@@ -162,11 +195,24 @@ jobs:
           echo "preview: $PREVIEW"
           WANT_VERSION=$(node -p "require('./public/version.json').version")
           WANT_FP=$(node -p "require('./public/version.json').fingerprint")
+          WANT_BUILD="${EON_WEB_BUILD:-}"
+          if [ -z "$WANT_BUILD" ]; then
+            echo "FAIL: the stamp step exported no build id, so nothing would prove the page carries one"
+            exit 1
+          fi
           GOT=""
           for i in 1 2 3 4 5 6 7 8 9 10; do
             GOT=$(curl -fsS "$PREVIEW/version.json" || true)
             if [ -n "$GOT" ] && echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
-              echo "preview serves version $WANT_VERSION fingerprint $WANT_FP"
+              # The preview is the only place the served page can be read without fetching production, and
+              # it is read once, here: the stamp has to be on the page, not only in the tree.
+              GOT_BUILD=$(curl -fsS "$PREVIEW/" | grep -o '<meta name="build" content="[^"]*"' | head -1 | sed 's/.*content="//;s/"$//')
+              if [ "$GOT_BUILD" != "$WANT_BUILD" ]; then
+                echo "FAIL: the preview serves meta build '$GOT_BUILD', not '$WANT_BUILD', so the page does not carry the build it was cut from"
+                echo "nothing was promoted"
+                exit 1
+              fi
+              echo "preview serves version $WANT_VERSION fingerprint $WANT_FP build $GOT_BUILD"
               break
             fi
             sleep 3
