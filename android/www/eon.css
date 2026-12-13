@@ -612,42 +612,45 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
 }
 
 /* every variant: primary .btn, secondary .btn.g, destructive .btn.d, plain
-   button, pill .chip, quick command .qc, icon-only .ic */
-:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"], input[type="submit"], input[type="button"]) {
+   button, pill .chip, quick command .qc, icon-only .ic, header icon button .ib
+   (Theme, Language) and tab .tab. .ib and .tab were outside this list, so the two
+   controls a person presses most in the header had no depth at all while the rule
+   said "every button" - measured 2026-12-13. */
+:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"], input[type="submit"], input[type="button"]) {
   box-shadow: var(--btn-dp-hi), var(--btn-dp-edge), var(--btn-dp-rest);
   transition: transform .12s ease, box-shadow .16s ease, background-color .16s ease, border-color .16s ease;
 }
 
-:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"]):hover:not(:disabled):not([aria-disabled="true"]) {
+:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):hover:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(-1px);
   box-shadow: var(--btn-dp-hi), var(--btn-dp-edge), var(--btn-dp-hover);
 }
 
-:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"]):active:not(:disabled),
-:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"])[aria-pressed="true"] {
+:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):active:not(:disabled),
+:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"])[aria-pressed="true"] {
   transform: translateY(1px);
   box-shadow: var(--btn-dp-press);
   transition-duration: .04s;
 }
 
-:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"]):disabled,
+:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):disabled,
 :is(button, .btn, .chip, .qc, .ic, [role="button"])[aria-disabled="true"] {
   transform: none;
   box-shadow: none;
 }
 
-:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"]):focus-visible {
+:is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):focus-visible {
   outline: 2px solid var(--c1);
   outline-offset: 2px;
   box-shadow: var(--btn-dp-hi), var(--btn-dp-edge), var(--btn-dp-rest);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"]) {
+  :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]) {
     transition: box-shadow .01s linear;
   }
-  :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"]):hover:not(:disabled),
-  :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, [role="button"]):active:not(:disabled) {
+  :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):hover:not(:disabled),
+  :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]):active:not(:disabled) {
     transform: none;
   }
 }
