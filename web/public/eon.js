@@ -556,7 +556,7 @@ function vHome(){
    '<div class="dh-a"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3>'+qc+'</div></div>'+
    '<div class="dh-b"><div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+
    '<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+dlCard()+'</div>'+
-   '<div class="dh-c"><div class="card">'+dlHero()+'<div class="mu sm">'+L('Memories')+': '+mems+' · '+L('EONP messages')+': '+DB.msgs.length+'</div></div>'+acct()+'</div></div>'
+   '<div class="dh-c"><div class="card">'+dlHero()+'<div class="mu sm">'+L('Memories')+': '+N(mems)+' · '+L('EONP messages')+': '+N(DB.msgs.length)+'</div></div>'+acct()+'</div></div>'
 }
 function acct(){
   var si=!!tok();
