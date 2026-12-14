@@ -225,10 +225,24 @@ jobs:
             if [ "$CODE" = "200" ] && echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
               # The preview is the only place the served page can be read without fetching production, and
               # it is read once, here: the stamp has to be on the page, not only in the tree.
-              PAGE_CODE=$(curl -sS -o /tmp/preview-page.html -w '%{http_code}' "$PREVIEW/" || true)
-              echo "preview page: HTTP $PAGE_CODE from $PREVIEW/"
+              # The page gets the same patience as version.json above, because it arrives by a different
+              # road: /version.json is a static asset, while / is in _routes.json's include list and is
+              # served through the Functions bundle, which publishes a moment after the assets do. On
+              # 2026-12-14 run 49252536150 the assets were up, version.json answered 200 first try, and /
+              # answered 404 once - so the deploy exited 3 without promoting a tree that was correct, and
+              # the same URL answered 200 with the right build id a minute later when it was read by hand.
+              # One read of a resource that is still publishing is not a measurement of it.
+              PAGE_CODE="000"
+              PAGE_TRIES=10
+              for i in $(seq 1 $PAGE_TRIES); do
+                PAGE_CODE=$(curl -sS -o /tmp/preview-page.html -w '%{http_code}' "$PREVIEW/" || true)
+                echo "preview page read $i/$PAGE_TRIES: HTTP $PAGE_CODE from $PREVIEW/"
+                [ "$PAGE_CODE" = "200" ] && break
+                sleep 3
+              done
               if [ "$PAGE_CODE" != "200" ]; then
-                echo "COULD-NOT-RUN: the preview answered $PAGE_CODE for $PREVIEW/, so the page it serves was never read"
+                echo "COULD-NOT-RUN: the preview never answered 200 for $PREVIEW/ in $PAGE_TRIES attempts over about $((PAGE_TRIES*3))s, so the page it serves was never read"
+                echo "                last read: HTTP $PAGE_CODE"
                 echo "nothing was promoted"
                 exit 3
               fi
