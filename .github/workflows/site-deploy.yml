@@ -295,10 +295,17 @@ jobs:
           gh workflow run downloads-page.yml --repo aethongroup/aethon-desktop --ref main
           ok=0
           rc=0
+          # WHY THE CALL IS INSIDE AN `if`: this script runs under `set -e`, so a bare `node ...` that
+          # exits non-zero kills the step before `rc=$?` can read it. On 2026-12-14 at 06:02Z that is
+          # exactly what happened: the release published, the rebuild was asked for, the first verify
+          # read two seconds later exited non-zero, and the twelve-read patience below never ran once.
+          # The loop is the point; a read that says "not resolved yet" is not the failure it retries.
           for i in $(seq 1 12); do
-            node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1
-            rc=$?
-            if [ "$rc" = "0" ]; then ok=1; break; fi
+            if node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1; then
+              rc=0; ok=1; break
+            else
+              rc=$?
+            fi
             echo "read $i of 12: not resolved yet (exit $rc), waiting 15 s"
             sleep 15
           done
