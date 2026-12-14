@@ -112,7 +112,7 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='cebb7459';
+var VER='18330772';
 var RELEASE='1.12.24';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
@@ -558,6 +558,24 @@ function lkEmpty(d){
     '<div class="sm" style="margin-top:12px">'+L('No entities yet, so there is no graph to draw. Start from a starter EON below - one tap creates a real entity with its own keys - or create one from scratch.')+'</div>'+
     '<div class="row" style="margin-top:10px"><a class="btn" href="#/new">'+L('Create a new entity')+'</a><a class="btn g" href="#/entities">'+L('What an entity is')+'</a></div>';
 }
+/* Two-press confirm. confirm() is blocked inside a WebView: it returns false without drawing anything, so on
+   the phone these buttons did nothing at all - no dialog, no error, nothing to read - and the app looked
+   broken at the one moment it most needs to be clear. So the control itself carries the question: the first
+   press turns the button into "Press again to delete ...", the second press does it, and it goes back to its
+   own label after six seconds or when the page re-renders. The armed state lives on the control, not in a
+   toast, because a toast can vanish before the WebView has painted it. */
+var PRESSARM={};
+function armPress(btn,key,armedLabel,run){
+  if(!btn)return;
+  var now=Date.now(),held=PRESSARM[key];
+  if(held&&now-held.at<6000){clearTimeout(held.timer);delete PRESSARM[key];run();return}
+  if(held)clearTimeout(held.timer);
+  var idle=btn.getAttribute('data-idle')||btn.textContent;
+  btn.setAttribute('data-idle',idle);
+  btn.textContent=armedLabel;
+  btn.setAttribute('aria-label',armedLabel);
+  PRESSARM[key]={at:now,timer:setTimeout(function(){delete PRESSARM[key];if(btn.getAttribute('data-idle')===idle){btn.textContent=idle;btn.setAttribute('aria-label',idle)}},6000)};
+}
 function vHome(){
   var d=lkData(),one=look()==='1',firstRun=!d.n;
   var mems=d.es.reduce(function(a,e){return a+e.mem.length},0);
@@ -814,7 +832,7 @@ function bindEntity(id){
     busy=false;save();render()};
     $('#cs').onclick=go;$('#cm').onkeydown=function(k){if(k.key==='Enter')go()}}
   document.querySelectorAll('[data-delm]').forEach(function(b){b.onclick=function(){e.mem=e.mem.filter(function(m){return m.id!==b.dataset.delm});audit(e.id,'memory','item deleted');save();render()}});
-  if($('#mw'))$('#mw').onclick=function(){if(confirm(L('Delete all memory?'))){e.mem=[];e.chat=[];audit(e.id,'memory','all memory deleted by owner');save();render()}};
+  if($('#mw'))$('#mw').onclick=function(){var b=this;armPress(b,'mem:'+e.id,L('Press again to delete all memory'),function(){e.mem=[];e.chat=[];audit(e.id,'memory','all memory deleted by owner');save();render()})};
   if($('#mx'))$('#mx').onclick=function(){dl(e.name+'-memory.json',e.mem)};
   if($('#gx'))$('#gx').onclick=function(){dl(e.name+'-genome.json',{entity_id:e.id,species:e.species,genome_version:e.genome.version,identity:{name:e.name,public_key:e.pub},purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals,governance:{autonomy:e.autonomy,permissions:e.perms,limits:e.limits},lineage:e.parent})};
   if($('#dv'))$('#dv').onclick=async function(){var g={name:(e.name+' II').slice(0,24),purpose:e.purpose,traits:e.traits.slice(),skills:e.skills.slice(),goals:e.goals.slice()};var c=await createEntity(g,e.id);audit(e.id,'lineage','derived '+c.id);save();toast(L('Derived entity created'));location.hash='#/e/'+c.id};
@@ -836,7 +854,7 @@ function bindEntity(id){
   if($('#lim')){$('#lim').oninput=function(){$('#lv').textContent=this.value};$('#lim').onchange=function(){e.limits.daily_calls=+this.value;audit(e.id,'governance','daily limit '+this.value);save()}}
   document.querySelectorAll('[data-st]').forEach(function(b){b.onclick=function(){setState(e,b.dataset.st,'by owner');save();render()}});
   if($('#rv'))$('#rv').onclick=function(){var f=runValidation(e);toast(f.length?L('Still failing: ')+f.join(', '):stT(stateKey('ACTIVE')));render()};
-  if($('#del'))$('#del').onclick=function(){if(!confirm(L('Delete this entity permanently?')))return;var k=keys();delete k[e.id];saveKeys(k);Object.keys(DB.entities).forEach(function(i){if(DB.entities[i].parent===e.id)DB.entities[i].parent=null});delete DB.entities[e.id];delete SIGS[e.id];DB.tomb[e.id]=Date.now();audit(e.id,'delete','entity deleted');save();location.hash='#/entities'}
+  if($('#del'))$('#del').onclick=function(){var b=this;armPress(b,'del:'+e.id,L('Press again to delete')+' '+e.name,function(){var k=keys();delete k[e.id];saveKeys(k);Object.keys(DB.entities).forEach(function(i){if(DB.entities[i].parent===e.id)DB.entities[i].parent=null});delete DB.entities[e.id];delete SIGS[e.id];DB.tomb[e.id]=Date.now();audit(e.id,'delete','entity deleted');save();location.hash='#/entities'})};
 }
 function dl(name,obj){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name.replace(/[^\w.-]+/g,'_');a.click()}
 /* network */
