@@ -1,0 +1,124 @@
+name: Desktop release follows a version bump
+
+# A version bump and the desktop release it promises are one action, not two.
+#
+# What went wrong on 2026-12-14: VERSION.json went to 1.12.24 and the site served it within minutes, while the
+# desktop release for 1.12.24 was held - first on a permission question, then on a decision - so for hours the
+# page advertised a version whose only downloadable EON was the previous one. Nothing was broken; the two halves
+# of one action had been left to two people and a memory.
+#
+# So a bump to VERSION.json on main now dispatches the cut itself. It waits for the site deploy for the same
+# commit to finish first, because eon-desktop.yml refuses to cut a version the site is not serving - that
+# refusal is right, and this is what makes it satisfiable instead of a trap.
+#
+# It asks the API about the deploy rather than fetching the site: the deploy's own record is the fact, and
+# production is not something a workflow should read on a timer.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - VERSION.json
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to cut a desktop release for. Empty reads VERSION.json on main.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: desktop-release-on-bump-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+      DESKTOP_REPO: aethongroup/aethon-desktop
+      SLUG: eon
+    steps:
+      - name: The token this needs
+        run: |
+          set -e
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: AETHON_DESKTOP_TOKEN is not set here, so this cannot ask the desktop repository anything and no cut was dispatched."
+            exit 3
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: The version this bump promises
+        id: v
+        run: |
+          set -e
+          V="${{ inputs.version }}"
+          if [ -z "$V" ]; then
+            V=$(node -p "require('./VERSION.json').product")
+          fi
+          case "$V" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "FAIL: '$V' is not a version, so there is nothing to cut"; exit 1 ;;
+          esac
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "this bump promises desktop version $V"
+
+      - name: Is that version already a public desktop release
+        id: rel
+        run: |
+          set -e
+          V="${{ steps.v.outputs.version }}"
+          TAG="$SLUG-desktop-v$V"
+          CODE=$(curl -s -o /tmp/rel.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$DESKTOP_REPO/releases/tags/$TAG")
+          echo "release $TAG: HTTP $CODE"
+          if [ "$CODE" = "200" ]; then
+            DRAFT=$(python3 -c "import json;print(str(json.load(open('/tmp/rel.json')).get('draft')).lower())")
+            echo "draft: $DRAFT"
+            if [ "$DRAFT" = "false" ]; then
+              echo "already=true" >> "$GITHUB_OUTPUT"
+              echo "$TAG is already public, so the page and the feed agree and there is nothing to cut"
+              exit 0
+            fi
+          fi
+          echo "already=false" >> "$GITHUB_OUTPUT"
+          echo "$TAG is not public yet, so the cut has to run"
+
+      - name: Wait for the site deploy of this commit, then cut
+        if: steps.rel.outputs.already == 'false'
+        run: |
+          set -e
+          V="${{ steps.v.outputs.version }}"
+          SHA="${{ github.sha }}"
+          echo "waiting for the site deploy of $SHA to finish, because the cut refuses a version the site is not serving"
+          for i in $(seq 1 60); do
+            RUN=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/site-deploy.yml/runs?head_sha=$SHA&per_page=1")
+            ST=$(printf '%s' "$RUN" | python3 -c "import json,sys;r=json.load(sys.stdin).get('workflow_runs') or [{}];print(r[0].get('status','none'))")
+            CN=$(printf '%s' "$RUN" | python3 -c "import json,sys;r=json.load(sys.stdin).get('workflow_runs') or [{}];print(r[0].get('conclusion') or 'none')")
+            echo "site deploy for $SHA: $ST / $CN (attempt $i)"
+            if [ "$ST" = "completed" ]; then
+              # A red deploy is not a reason to withhold the cut: the deploy promotes before the feed step, and
+              # a cut that waits for a green deploy can wait forever on a step that does not touch the page.
+              echo "the deploy finished ($CN); the cut is dispatched either way and its own guard reads the site"
+              break
+            fi
+            sleep 20
+          done
+          echo "dispatching $DESKTOP_REPO eon-desktop.yml for $V"
+          curl -sS -o /tmp/disp.json -w 'dispatch HTTP %{http_code}\n' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            -d "{\"ref\":\"main\",\"inputs\":{\"version\":\"$V\",\"publish\":\"true\",\"platforms\":\"all\",\"allow_missing\":\"\",\"mac_unrun_note\":\"The macOS build is unsigned and has not been verified on Apple hardware.\"}}" \
+            "https://api.github.com/repos/$DESKTOP_REPO/actions/workflows/eon-desktop.yml/dispatches"
+          head -c 400 /tmp/disp.json || true
+          echo
+          echo "dispatched: the site and the release for $V now move as one action"
