@@ -284,6 +284,11 @@ jobs:
           npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main --commit-dirty=true
       - name: The deployed site answers its API as data, not with its own page
         shell: bash
+        env:
+          # An independent route on the same Cloudflare account that answers as data. Without it the gate
+          # cannot tell an account-wide outage from a missing Functions bundle, and it says so rather than
+          # guessing; the variable is set in this repository's settings.
+          ASSERT_PAGES_API_CONTROL: ${{ vars.ASSERT_PAGES_API_CONTROL }}
         run: |
           # A Pages deploy that carries no Functions bundle answers /api/* with the app page: a 200, alive
           # looking, wrong, and no error anywhere. This fails on a 5xx, a 404, a text/html content-type, or
@@ -297,13 +302,25 @@ jobs:
           # from "the alias has not moved yet", and reading the second as the first sends someone looking
           # for a bundle that is there. Five attempts over twenty seconds, then the real failure stands -
           # nothing here makes a genuinely absent route pass.
-          ok=0
+          # Exit 3 is the gate saying it could not measure - most often because no control route is configured,
+          # so it cannot tell an account-wide outage from a missing Functions bundle. That is not the site
+          # failing and it is not going to fix itself in twenty seconds: retrying it five times and then
+          # reporting "did not answer as data" blames the product for a configuration gap. Measured
+          # 2026-12-14 on run 49339022695, where every attempt was COULD-NOT-RUN for exactly that reason.
+          ok=0; why=0
           for i in 1 2 3 4 5; do
             if bash pinned/tools/release/assert-pages-api.sh "$SITE" /api/health --expect-json > /tmp/api-check.txt 2>&1; then ok=1; break; fi
+            rc=$?
+            if [ "$rc" = 3 ]; then why=3; break; fi
             echo "attempt $i: the API path did not answer as data yet"
             cat /tmp/api-check.txt
             sleep 4
           done
+          if [ "$why" = 3 ]; then
+            echo "COULD-NOT-RUN: the API gate could not measure this route, and retrying does not change that:"
+            cat /tmp/api-check.txt
+            exit 3
+          fi
           if [ "$ok" != 1 ]; then
             echo "FAIL: /api/health did not answer as data in five attempts over twenty seconds after the promotion"
             cat /tmp/api-check.txt
