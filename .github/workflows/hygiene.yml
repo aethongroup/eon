@@ -73,6 +73,13 @@ jobs:
         with:
           repository: aethongroup/aethon-desktop
           path: shared
+      - name: The build id names the bytes, including the ones that are not text
+        # The fingerprint decoded every file as UTF-8 with replacement until 14 December 2026, so two different
+        # PNGs could hash to the same id. This fixture fails on that rule and passes on the one that hashes
+        # bytes: two files differing only in invalid-UTF-8 bytes must hash differently, two ASCII files must
+        # too (the control), and writing the id literal must not move the id.
+        working-directory: self
+        run: node tools/ci/fingerprint-fixture.mjs
       - name: Every copy of the release number equals VERSION.json, and the code rises above the published floor
         working-directory: self
         env:

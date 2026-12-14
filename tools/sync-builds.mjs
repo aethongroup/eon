@@ -121,13 +121,17 @@ export function stampPrecache(src = SRC) {
 const ID_LITERALS = [
   { rel: 'eon.js', re: /\bvar VER='[^']*'/ }
 ];
+/* The bytes, with the id literal blanked - and only the file that carries a literal is ever decoded.
+ *
+ * This used to decode every file as UTF-8 with replacement and re-encode it, which erased every byte that is
+ * not valid UTF-8 before it reached the hash: on eon's own tree that was 481,310 bytes of PNG and MP4 turned
+ * into U+FFFD, and two different binaries could hash to the same id. An id that does not name the bytes is
+ * not a content id. tools/ci/fingerprint-fixture.mjs fails on the old rule and passes on this one. */
 function blankedForHash(rel, data) {
-  let text = data.toString('utf8');
-  for (const l of ID_LITERALS) {
-    if (l.rel !== rel) continue;
-    text = text.replace(l.re, m => m.replace(/'[^']*'/, "'vID'"));
-  }
-  return Buffer.from(text, 'utf8');
+  const lit = ID_LITERALS.find((l) => l.rel === rel);
+  if (!lit) return data;
+  const text = data.toString('utf8');
+  return Buffer.from(text.replace(lit.re, m => m.replace(/'[^']*'/, "'vID'")), 'utf8');
 }
 export function contentFingerprint(src = SRC) {
   const h = crypto.createHash('sha256');
