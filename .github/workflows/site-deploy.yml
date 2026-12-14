@@ -427,6 +427,12 @@ jobs:
             exit 3
           fi
           echo "the feed rebuild is run $RUN; the rule waits on it, so this waits on it too"
+          # SAY WHICH HALF IS DONE. Every message this step prints from here on is a red that means "the site
+          # deployed and only the feed rule is pending", and a lane watching the run list reads it as "the
+          # deploy failed" and deploys again - measured 2026-12-14, three deploys in a row for the same
+          # build. So the site's own state goes into the sentence, with the build the site is serving and the
+          # publisher run this deploy dispatched.
+          SITE_STATE="The site half of this deploy succeeded: build $BUILD (server $SERVER) is live, and the release it cut is published. Only the static /latest rule is pending, and it is written by the feed rebuild run $RUN that this deploy dispatched - not by the Worker and not by another deploy."
           # THE RULE MOVES WHEN THAT RUN FINISHES, NOT ON A CLOCK. The ten-minute wait below is a ceiling on
           # how long this step watches, not the patience of the check: the job's own 20 minutes is the
           # backstop and a deploy spends about five of them before this step. Measured 2026-12-14: feed runs
@@ -441,7 +447,8 @@ jobs:
           done
           CHAIN=$(( $(date -u +%s) - ASKED ))
           if [ "$ST" != "completed" ]; then
-            echo "COULD-NOT-RUN: the feed rebuild run $RUN was still '$ST' ${CHAIN}s after it was asked for, so the /latest rule was never read. This says nothing about the release, which is published and named by /version/eon/web."
+            echo "COULD-NOT-RUN: the feed rebuild run $RUN was still '$ST' ${CHAIN}s after it was asked for, so the /latest rule was never read."
+            echo "$SITE_STATE"
             exit 3
           fi
           if [ "$CONCL" != "success" ]; then
@@ -450,7 +457,8 @@ jobs:
             # writes the rule never finished.
             FAILED=$(gh api "repos/aethongroup/aethon-desktop/actions/runs/$RUN/jobs" \
                        --jq '[.jobs[] | . as $j | $j.steps[]? | select(.conclusion == "failure") | "\($j.name) / \(.name)"] | join(", ")' 2>/dev/null || true)
-            echo "COULD-NOT-RUN: the feed rebuild run $RUN concluded '$CONCL' after ${CHAIN}s, at ${FAILED:-a step this token cannot name}, so the /latest rule was never rewritten and was not read. The release itself is published and /version/eon/web names it; this red is the feed, not the artifact."
+            echo "COULD-NOT-RUN: the feed rebuild run $RUN concluded '$CONCL' after ${CHAIN}s, at ${FAILED:-a step this token cannot name}, so the /latest rule was never rewritten and was not read."
+            echo "$SITE_STATE"
             exit 3
           fi
           echo "the feed rebuild run $RUN concluded success after ${CHAIN}s; reading the rule it wrote"
@@ -479,7 +487,7 @@ jobs:
               echo "FAIL: the verifier read both answers and the release does not match them (exit $rc), ${TOTAL}s after the rules were asked for, with the feed run green."
             fi
             tail -5 /tmp/router-catchup.txt || true
-            echo "The release is published and /version/eon/web names it; only the static /latest rule is behind."
+            echo "$SITE_STATE"
             exit 1
           fi
           # The measurement the next person needs, printed on every run rather than rediscovered: how long
