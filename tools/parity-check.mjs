@@ -51,7 +51,7 @@ const str = (v) => (typeof v === 'string' && v.length > 0 ? v : null);
 
 /* Compare one payload directory with the live site's /version.json and the live eon.js.
    Returns { problems, notes, lines } - problems are failures, notes are things the reader must see. */
-export function comparePayload(payload, liveVersion, liveEonJs, where = 'the shipped app') {
+export function comparePayload(payload, liveVersion, liveEonJs, where = 'the shipped app', readAt = null) {
   const problems = [];
   const notes = [];
   const lines = [];
@@ -83,11 +83,14 @@ export function comparePayload(payload, liveVersion, liveEonJs, where = 'the shi
   const onlyWeb = [...W].filter((x) => !A.has(x)).sort();
 
   lines.push(`${where} : build ${sa.build}, product ${sa.product}, ${localeCount(join(payload, 'i18n'))} locale files`);
-  if (lv) lines.push(`live site           : build ${lv.build || '?'}, product ${lv.version || '?'}`);
+  /* WHEN the site was read, not just what it said. A gate that grades the app against a reading taken
+     before the deploy landed reports a stale site as drift in the app. The reading is honest either
+     way; without its time it cannot be told apart from a real mismatch. */
+  if (lv) lines.push(`live site           : build ${lv.build || '?'}, product ${lv.version || '?'}${readAt ? ` (read at ${readAt})` : ' (read time not recorded)'}`);
   if (web) lines.push(`markers             : ${A.size} in the app, ${W.size} live`);
 
   if (sa.build !== '?' && sw.build !== '?' && sa.build !== sw.build) {
-    problems.push(`the app is build ${sa.build} and the site is build ${sw.build}`);
+    problems.push(`the app is build ${sa.build} and the site is build ${sw.build}${readAt ? ` (the site was read at ${readAt})` : ' (the site read time was not recorded)'}`);
   }
   if (onlyWeb.length) {
     lines.push(`on the site, not in the app (${onlyWeb.length}): ${onlyWeb.join(', ')}`);
@@ -136,6 +139,8 @@ export function comparePayload(payload, liveVersion, liveEonJs, where = 'the shi
 }
 
 async function fetchLive(live) {
+  /* taken before the first request, so it is a lower bound on the age of both readings */
+  const readAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const get = async (p) => {
     const res = await fetch(live + p + (p.includes('?') ? '&' : '?') + 'parity=' + Date.now(), { headers: { 'cache-control': 'no-cache' } });
     if (!res.ok) throw new Error(`${p} answered ${res.status}`);
@@ -149,7 +154,7 @@ async function fetchLive(live) {
     /* a static host answers 200 with HTML for a route it does not have, so the shape is the check */
     version = JSON.parse(body);
   } catch (e) { console.error('live /version.json: ' + e.message); }
-  return { eonJs, version };
+  return { eonJs, version, readAt };
 }
 
 async function main() {
@@ -167,8 +172,8 @@ async function main() {
   const dir = mkdtempSync(join(tmpdir(), 'eon-payload-'));
   execFileSync('unzip', ['-o', '-q', apk, 'assets/public/*', '-d', dir]);
   const payload = join(dir, 'assets/public');
-  const { eonJs, version } = await fetchLive(live);
-  const { problems, notes, lines, packsCompared } = comparePayload(payload, version, eonJs);
+  const { eonJs, version, readAt } = await fetchLive(live);
+  const { problems, notes, lines, packsCompared } = comparePayload(payload, version, eonJs, 'the shipped app', readAt);
   for (const l of lines) console.log(l);
   for (const n of notes) console.log('note: ' + n);
   if (problems.length) {
@@ -218,6 +223,12 @@ function selfTest() {
     ok(r.problems.length === 0 && r.notes.some((n) => n.includes('publishes no pack hash')), 'a site with no pack hash yet is named out loud, not silently passed'); }
   { const f = mk(); const r = comparePayload(f.dir, live(f.packs), eon.replace('function alpha', 'function beta'));
     ok(r.problems.some((p) => p.includes('named function')), 'a marker on one side and not the other still fails'); }
+  { const f = mk(); const r = comparePayload(f.dir, live(f.packs), eon, 'the shipped app', '2026-12-14T06:01:49Z');
+    ok(r.problems.length === 0 && r.lines.some((l) => l.includes('read at 2026-12-14T06:01:49Z')), 'the live-site line carries when the site was read'); }
+  { const f = mk(); const r = comparePayload(f.dir, { ...live(f.packs), build: '9fa375e' }, eon.replace("var VER='0.84'", "var VER='e0c941ba'"), 'the shipped app', '2026-12-14T06:01:49Z');
+    ok(r.problems.some((p) => p.includes('the site was read at 2026-12-14T06:01:49Z')), 'a build mismatch names the time the site was read, so a stale reading is not read as drift'); }
+  { const f = mk(); const r = comparePayload(f.dir, live(f.packs), eon, 'the shipped app', null);
+    ok(r.lines.some((l) => l.includes('read time not recorded')), 'a caller that records no read time says so rather than implying the reading is current'); }
   if (fails) { console.error(`\n${fails} control(s) failed`); process.exit(1); }
   console.log('\nall parity controls pass');
 }

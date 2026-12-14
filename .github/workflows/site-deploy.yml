@@ -69,6 +69,14 @@ jobs:
           # bytes was written after that commit, so the cut step failed on its first real run with nothing
           # wrong in this repository. The pin is still a commit and still the thing that decides, not a
           # branch: it just has to be a commit that carries the tools it is asked to run.
+          # Moved from f6e197b3 to 36e10a35f on 14 Dec, because build-id.py pinned at f6e197b3 predates eon's
+          # own fingerprint rule (products.json id_def 3/4, added 13 Dec) and therefore derived a different id
+          # for the same bytes: the 06:02Z deploy named its release eon-web-v9fa375e-s2acb5bf while the zip's
+          # own version.json, and build-id.py on main, both said e0c941ba. Same tree, two ids, because the
+          # rule the deploy read was three days behind the rule the product publishes. Proven on the published
+          # zip from release 481174288: build-id.py --from-tree over its bytes answers e0c941ba.
+          # A pin behind the rule is now a refusal rather than a second name - publish-web-release.mjs checks
+          # the id against the zip's own version.json before it creates or reuses a tag.
           # Moved from 0f9ba295 to f6e197b3 on 13 Dec, because the verifier pinned there grades a stale
           # download document as a wrong redirect: it compared /version's tag with the tag in /latest's
           # Location and called a disagreement a failure, so a document that had not rebuilt yet read as
@@ -84,7 +92,7 @@ jobs:
           # scoring a verdict. Drift at the move: 1294 commits behind main, 428 under tools/release, of
           # which only build-id.py (2), assert-pages-api.sh (1) and publish-web-release.mjs (1) are tools
           # this deploy runs; deploy-guard.mjs was unchanged.
-          ref: f6e197b33f78e5802785aea90135e338dcc3c4a2
+          ref: 36e10a35f04cf1107b7e2052775dc68713891960
           path: pinned
       - uses: actions/setup-node@v4
         with:
