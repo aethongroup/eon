@@ -221,7 +221,7 @@ jobs:
             # line, then exit 1, and nothing in the log named the URL it had read.
             CODE=$(curl -sS -o /tmp/version.json -w '%{http_code}' "$PREVIEW/version.json" || true)
             GOT=$(cat /tmp/version.json 2>/dev/null || true)
-            echo "preview read $i/$TRIES: HTTP $CODE from $PREVIEW/version.json"
+            echo "preview read $i/$TRIES at $(date -u +%H:%M:%SZ): HTTP $CODE from $PREVIEW/version.json"
             if [ "$CODE" = "200" ] && echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
               # The preview is the only place the served page can be read without fetching production, and
               # it is read once, here: the stamp has to be on the page, not only in the tree.
@@ -236,7 +236,7 @@ jobs:
               PAGE_TRIES=10
               for i in $(seq 1 $PAGE_TRIES); do
                 PAGE_CODE=$(curl -sS -o /tmp/preview-page.html -w '%{http_code}' "$PREVIEW/" || true)
-                echo "preview page read $i/$PAGE_TRIES: HTTP $PAGE_CODE from $PREVIEW/"
+                echo "preview page read $i/$PAGE_TRIES at $(date -u +%H:%M:%SZ): HTTP $PAGE_CODE from $PREVIEW/"
                 [ "$PAGE_CODE" = "200" ] && break
                 sleep 3
               done
