@@ -92,7 +92,17 @@ jobs:
           # scoring a verdict. Drift at the move: 1294 commits behind main, 428 under tools/release, of
           # which only build-id.py (2), assert-pages-api.sh (1) and publish-web-release.mjs (1) are tools
           # this deploy runs; deploy-guard.mjs was unchanged.
-          ref: 36e10a35f04cf1107b7e2052775dc68713891960
+          # Moved from 36e10a35 to 33a39fbd on 14 Dec, because id_def moved to 4 in aethon-desktop main and
+          # this pin still carried 3: the guard below refused the deploy with "cortex: main declares id_def 4
+          # and the pin carries id_def 3" for cortex, ident and lucid (site deploy 49338367258, step 11). The
+          # tree was right and the deploy was right; the toolchain that derives the id had never heard of the
+          # rule three products now publish. At 33a39fbd build-id.py carries ID_DEF = 4 and products.json
+          # declares 4 for eon, cortex, ident and lucid.
+          #
+          # THE RULE, and it belongs beside the pin: raising id_def and moving every consumer's pin are one
+          # change. A product that publishes a rule its own toolchain does not implement fails every deploy
+          # until someone notices, and the step that compares them exists to catch it when we forget.
+          ref: 33a39fbd5da9052fdcdc7b4166422b07d8d92640
           path: pinned
       - uses: actions/setup-node@v4
         with:
