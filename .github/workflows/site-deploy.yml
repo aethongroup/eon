@@ -212,12 +212,27 @@ jobs:
             exit 1
           fi
           GOT=""
-          for i in 1 2 3 4 5 6 7 8 9 10; do
-            GOT=$(curl -fsS "$PREVIEW/version.json" || true)
-            if [ -n "$GOT" ] && echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
+          CODE="000"
+          TRIES=10
+          for i in $(seq 1 $TRIES); do
+            # -f threw the answer away: a 404, a 522 and a refused connection all arrived as one curl line
+            # with no URL and no status, so the failure said the preview "does not serve what this tree
+            # builds" without saying what it did serve. Measured 2026-12-14 on run 49225814069: one 404
+            # line, then exit 1, and nothing in the log named the URL it had read.
+            CODE=$(curl -sS -o /tmp/version.json -w '%{http_code}' "$PREVIEW/version.json" || true)
+            GOT=$(cat /tmp/version.json 2>/dev/null || true)
+            echo "preview read $i/$TRIES: HTTP $CODE from $PREVIEW/version.json"
+            if [ "$CODE" = "200" ] && echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
               # The preview is the only place the served page can be read without fetching production, and
               # it is read once, here: the stamp has to be on the page, not only in the tree.
-              GOT_BUILD=$(curl -fsS "$PREVIEW/" | grep -o '<meta name="build" content="[^"]*"' | head -1 | sed 's/.*content="//;s/"$//')
+              PAGE_CODE=$(curl -sS -o /tmp/preview-page.html -w '%{http_code}' "$PREVIEW/" || true)
+              echo "preview page: HTTP $PAGE_CODE from $PREVIEW/"
+              if [ "$PAGE_CODE" != "200" ]; then
+                echo "COULD-NOT-RUN: the preview answered $PAGE_CODE for $PREVIEW/, so the page it serves was never read"
+                echo "nothing was promoted"
+                exit 3
+              fi
+              GOT_BUILD=$(grep -o '<meta name="build" content="[^"]*"' /tmp/preview-page.html | head -1 | sed 's/.*content="//;s/"$//')
               if [ "$GOT_BUILD" != "$WANT_BUILD" ]; then
                 echo "FAIL: the preview serves meta build '$GOT_BUILD', not '$WANT_BUILD', so the page does not carry the build it was cut from"
                 echo "nothing was promoted"
@@ -228,8 +243,17 @@ jobs:
             fi
             sleep 3
           done
-          if [ -z "$GOT" ] || ! echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
-            echo "FAIL: the preview does not serve what this tree builds (wanted $WANT_VERSION / $WANT_FP), got: $GOT"
+          if [ "$CODE" != "200" ]; then
+            echo "COULD-NOT-RUN: $PREVIEW/version.json never answered 200 in $TRIES attempts over about $((TRIES*3))s."
+            echo "                last read: HTTP $CODE from $PREVIEW/version.json"
+            echo "                A 404 is the alias not having moved yet, or the preview not having published;"
+            echo "                neither is the tree being wrong, so this is not reported as a FAIL."
+            echo "nothing was promoted"
+            exit 3
+          fi
+          if ! echo "$GOT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.version==='$WANT_VERSION'&&j.fingerprint==='$WANT_FP'?0:1)})"; then
+            echo "FAIL: the preview answers 200 but does not serve this tree's version/fingerprint ($WANT_VERSION / $WANT_FP):"
+            echo "      $(echo "$GOT" | head -c 200)"
             echo "nothing was promoted"
             exit 1
           fi
