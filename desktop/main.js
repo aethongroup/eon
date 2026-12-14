@@ -10,6 +10,23 @@ const AUTH_LEGACY = 'https://aethongroup.pages.dev';   // accepted only so an ol
 const SECRET = /^(eon_keys_v1|aethon_auth_v1)$/;         // encrypted at rest with the OS keystore
 let win, tray, store = {}, file, dirty = null;
 
+/* The updater's own record, in the app's own data directory.
+ *
+ * Without it a machine that did not update can only be described as "it did not update". This is the file
+ * the Windows proof reads, and it has to be the app's real path rather than a guess: %APPDATA%\EON on
+ * Windows, because Electron's userData is app.getName() and productName is EON. One line per event, written
+ * and flushed immediately, because the interesting event - the handoff - is followed by this app being
+ * replaced and killed; a logger that batched would lose exactly that line.
+ *
+ * `start` is written on every launch. It is how "did the app quit and come back" is answered: the run before
+ * it ends with `handoff`, and the next line says which version came up. */
+function logUpdate(event, fields) {
+  try {
+    const line = JSON.stringify(Object.assign({ at: new Date().toISOString(), event, version: app.getVersion() }, fields || {}));
+    fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), line + '\n');
+  } catch (e) { /* a log that cannot be written must never stop the app or the update */ }
+}
+
 function load() {
   file = path.join(app.getPath('userData'), 'eon-store.json');
   try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { store = {}; }
@@ -133,8 +150,10 @@ async function checkUpdate() {
     const latest = String(j.version || '').replace(/^v/, '');
     if (!/^\d+(\.\d+)*$/.test(latest)) throw new Error('feed version unreadable');
     updateState = { current, latest, available: vcmp(current, latest) < 0, checked: true, error: null, url: typeof j.url === 'string' ? j.url : null, file: typeof j.file === 'string' ? j.file : null, tag: typeof j.tag === 'string' ? j.tag : null, sha256: typeof j.sha256 === 'string' ? j.sha256 : null, downloaded: null, verified: false };
+    logUpdate('check', { feed: feedUrl(), current, latest, available: updateState.available, tag: updateState.tag, file: updateState.file });
   } catch (e) {
     updateState = { current, latest: null, available: false, checked: true, error: String((e && e.message) || e), url: null, file: null, tag: null, sha256: null, downloaded: null, verified: false };
+    logUpdate('check-failed', { feed: feedUrl(), error: updateState.error });
   }
   if (win && !win.isDestroyed()) win.webContents.send('update:state', updateState);
   return updateState;
@@ -165,12 +184,19 @@ ipcMain.handle('update:download', async () => {
     const want = sha256Entry(await ck.text(), name);
     if (!want) throw new Error('checksum_missing_entry');
     const got = crypto.createHash('sha256').update(bytes).digest('hex');
-    if (got !== want) throw new Error('checksum_mismatch');
+    if (got !== want) {
+      logUpdate('download-failed', { file: name, sha256Want: want, sha256Got: got, error: 'checksum_mismatch' });
+      throw new Error('checksum_mismatch');
+    }
     const dest = path.join(app.getPath('temp'), name);
     fs.writeFileSync(dest, bytes);
     updateState.downloaded = dest;
     updateState.verified = true;
-  } catch (e) { updateState.error = String((e && e.message) || e); }
+    logUpdate('download', { file: name, bytes: bytes.length, sha256Want: want, sha256Got: got, verified: true });
+  } catch (e) {
+    updateState.error = String((e && e.message) || e);
+    if (updateState.error !== 'checksum_mismatch') logUpdate('download-failed', { file: updateState.file, error: updateState.error });
+  }
   if (win && !win.isDestroyed()) win.webContents.send('update:state', updateState);
   return updateState;
 });
@@ -179,6 +205,7 @@ ipcMain.handle('update:install', () => {
   // Hand the verified file to the OS and answer straight away: a desktop handler can take its time
   // to launch, and the card must not sit waiting on it. openPath answers with an error string
   // instead of throwing, so a failed handoff still becomes visible once it is known.
+  logUpdate('handoff', { file: updateState.downloaded, latest: updateState.latest });
   Promise.resolve(shell.openPath(updateState.downloaded)).then((why) => {
     if (!why) return;
     updateState.error = 'open_failed: ' + why;
@@ -229,6 +256,7 @@ const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit(); else {
   app.on('second-instance', (ev, argv) => { deliverAuthCode(urlIn(argv)); if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
+    logUpdate('start', { packaged: app.isPackaged, platform: process.platform });
     if (app.isPackaged) { for (const s of AUTH_SCHEMES) { try { app.setAsDefaultProtocolClient(s); } catch (e) {} } }
     load(); menu(); create();
     const cold = urlIn(process.argv); if (cold) setTimeout(() => deliverAuthCode(cold), 800);
