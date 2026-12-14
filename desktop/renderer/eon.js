@@ -568,7 +568,14 @@ var PRESSARM={};
 function armPress(btn,key,armedLabel,run){
   if(!btn)return;
   var now=Date.now(),held=PRESSARM[key];
-  if(held&&now-held.at<6000){clearTimeout(held.timer);delete PRESSARM[key];run();return}
+  if(held&&now-held.at<6000){
+    clearTimeout(held.timer);delete PRESSARM[key];
+    /* Put the control back to its own label before acting. The page usually re-renders and the label goes
+       with it, but a control whose action does not re-render was left reading "Press again to ..." after it
+       had already acted - the one state that says "do it again" about something that is already done. */
+    var back=btn.getAttribute('data-idle');
+    if(back!=null){btn.textContent=back;btn.setAttribute('aria-label',back)}
+    run();return}
   if(held)clearTimeout(held.timer);
   var idle=btn.getAttribute('data-idle')||btn.textContent;
   btn.setAttribute('data-idle',idle);
