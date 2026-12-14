@@ -207,7 +207,12 @@ jobs:
           # Preview first, verify what it serves, and only then promote to production. A deploy that
           # goes straight to main is the only chance the tree gets to be wrong.
           BRANCH="verify-${GITHUB_SHA::8}"
-          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch="$BRANCH" --commit-dirty=true | tee /tmp/preview.log
+          # The record names the commit and tells the truth about the tree. --commit-dirty=true was a
+          # standing claim that this tree was not the commit, which was never true here: the steps above
+          # verify that web/public is the committed tree (sync-builds --check, deploy-guard --stamp).
+          DIRTY=$([ -z "$(git status --porcelain)" ] && echo false || echo true)
+          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch="$BRANCH" \
+            --commit-hash "$GITHUB_SHA" --commit-dirty="$DIRTY" | tee /tmp/preview.log
           PREVIEW=$(grep -oE "https://[a-z0-9-]+\.${PROJECT}\.pages\.dev" /tmp/preview.log | tail -1)
           if [ -z "$PREVIEW" ]; then
             echo "FAIL: wrangler printed no preview URL, so nothing was verified and nothing is promoted"
@@ -281,7 +286,8 @@ jobs:
             echo "nothing was promoted"
             exit 1
           fi
-          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main --commit-dirty=true | tee /tmp/promote.log
+          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main \
+            --commit-hash "$GITHUB_SHA" --commit-dirty="$DIRTY" | tee /tmp/promote.log
           # THE ASSERTION THIS DEPLOY WAS MISSING. On a direct upload wrangler compiles a functions/ directory
           # into a Functions bundle and says so; when it finds none it uploads the static files and says
           # nothing, and the result is a site that is alive, serves its pages, and answers every /api/* with
@@ -295,6 +301,31 @@ jobs:
             echo "FAIL: web/functions is not in this tree, so the API this site publishes cannot be served at all"
             exit 1
           fi
+      - name: The host records this commit, from a clean tree
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The check that keeps the line above from coming back. Until 2026-12-14 both uploads told the
+          # host --commit-dirty=true whatever was true, so a deployment of this tree could not be told
+          # apart from one of somebody's working copy. Read the record back: it must name this commit and
+          # must not claim the tree was dirty, or this run fails.
+          REC=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/pages/projects/aethon-eon/deployments?per_page=1")
+          python3 - "$REC" "$GITHUB_SHA" <<'PYCHK'
+          import json, sys
+          d = json.loads(sys.argv[1])
+          m = (d["result"][0]["deployment_trigger"]["metadata"] if d.get("result") else {})
+          bad = []
+          if (m.get("commit_hash") or "") != sys.argv[2]:
+              bad.append("the host records commit %s and this run built %s" % (m.get("commit_hash") or "none", sys.argv[2]))
+          if m.get("commit_dirty") not in (False, "false"):
+              bad.append("the host says the tree this deployment published was dirty (%s)" % (m.get("commit_dirty"),))
+          if bad:
+              sys.exit("DEPLOY RECORD FAILED: " + "; ".join(bad))
+          print("host record: commit %s, tree clean" % sys.argv[2])
+          PYCHK
       - name: The deployed site answers its API as data, not with its own page
         shell: bash
         env:
