@@ -281,7 +281,20 @@ jobs:
             echo "nothing was promoted"
             exit 1
           fi
-          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main --commit-dirty=true
+          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main --commit-dirty=true | tee /tmp/promote.log
+          # THE ASSERTION THIS DEPLOY WAS MISSING. On a direct upload wrangler compiles a functions/ directory
+          # into a Functions bundle and says so; when it finds none it uploads the static files and says
+          # nothing, and the result is a site that is alive, serves its pages, and answers every /api/* with
+          # the static 404 page. Nothing in the run is red. So: if the tree carries functions/, the upload
+          # must have carried a Functions bundle, and the deploy fails if it did not.
+          if [ -d functions ]; then
+            grep -q "Uploading Functions bundle" /tmp/promote.log \
+              || { echo "FAIL: this tree carries web/functions and the upload reported no Functions bundle, so every /api/* route would fall through to the static 404 page"; tail -20 /tmp/promote.log; exit 1; }
+            echo "PASS: the tree carries functions/ and the upload carried a Functions bundle"
+          else
+            echo "FAIL: web/functions is not in this tree, so the API this site publishes cannot be served at all"
+            exit 1
+          fi
       - name: The deployed site answers its API as data, not with its own page
         shell: bash
         env:
