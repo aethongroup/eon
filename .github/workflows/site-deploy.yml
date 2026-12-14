@@ -443,6 +443,10 @@ jobs:
           # Worker, so nothing the Worker does can move it.
           echo "asking for the feed rebuild that writes the /latest rules at $(date -u +%H:%M:%SZ)"
           ASKED=$(date -u +%s)
+          # SAY WHICH HALF IS DONE, in every message this step can print from here: a lane reading the run
+          # list otherwise reads "the rule is pending" as "the deploy failed" and deploys again - measured
+          # 2026-12-14, three deploys in a row for the same build.
+          SITE_STATE="The site half of this deploy succeeded: build $BUILD (server $SERVER) is live, and the release it cut is published. Only the static /latest rule is pending, and it is written by the feed rebuild this deploy dispatched - not by the Worker and not by another deploy."
           gh workflow run downloads-page.yml --repo aethongroup/aethon-desktop --ref main
           # THE RULE IS WHAT THIS STEP IS ABOUT, SO THE RULE IS WHAT IT READS - not another workflow's run.
           # The previous version found that run and watched it for up to ten minutes, and on 2026-12-14 it
