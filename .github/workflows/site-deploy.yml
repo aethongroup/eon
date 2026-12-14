@@ -210,7 +210,12 @@ jobs:
           # The record names the commit and tells the truth about the tree. --commit-dirty=true was a
           # standing claim that this tree was not the commit, which was never true here: the steps above
           # verify that web/public is the committed tree (sync-builds --check, deploy-guard --stamp).
-          DIRTY=$([ -z "$(git status --porcelain)" ] && echo false || echo true)
+          # Scoped to what is uploaded, not to the whole workspace. This run checks the release tools out
+          # into ./pinned, which is untracked and makes "git status" non-empty without a byte of the site
+          # being uncommitted - the first version of this line read the whole tree and recorded a clean
+          # deploy as dirty (run 49384961523: commit f81d5980, dirty True, and the record check below
+          # refused it). What the record is about is the tree that was uploaded.
+          DIRTY=$([ -z "$(git status --porcelain -- public)" ] && echo false || echo true)
           npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch="$BRANCH" \
             --commit-hash "$GITHUB_SHA" --commit-dirty="$DIRTY" | tee /tmp/preview.log
           PREVIEW=$(grep -oE "https://[a-z0-9-]+\.${PROJECT}\.pages\.dev" /tmp/preview.log | tail -1)
