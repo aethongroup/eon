@@ -150,6 +150,57 @@ jobs:
       - name: Every pack keeps its product names Latin and carries no junk token
         run: node web/tests/brand-latin-regression.mjs
 
+  two-press:
+    # The guard nothing called. web/tests/confirm-two-press-regression.mjs was written on 2026-12-14 during
+    # the fleet sweep and no pipeline ran it, so it was a proof that nothing would ever consult - the same
+    # shape as an instrument that cannot see, except that this one was never asked to look.
+    #
+    # It carries two assertions worth keeping. Statically, no confirm()/alert()/prompt() left in code in any
+    # of the three shipped copies of eon.js, and the three copies byte-identical: a copy that drifts is a dead
+    # button on exactly one platform, which is the failure nobody can reproduce. By pressing, the shipped
+    # armPress source in a real browser: the first press changes the label and the aria-label and runs
+    # nothing, the second runs the action exactly once, and the control is back to its own label in that same
+    # press.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: A browser, because half this test presses a real button
+        # Said out loud rather than discovered as a skip: the test prints "NOT RUN" and exits 0 when it has
+        # no browser, and a check that quietly skips in CI is worse than one that fails.
+        run: |
+          set -e
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME" ]; then
+            echo "FAIL: no Chrome or Chromium on this runner, so the press half of the two-press test cannot run."
+            echo "      Install one here rather than letting the test skip: a test that skips in CI proves nothing."
+            exit 1
+          fi
+          echo "browser: $CHROME"
+          echo "CHROME=$CHROME" >> "$GITHUB_ENV"
+      - name: puppeteer-core, so the press half runs on a clean checkout
+        # It loads the shipped armPress source into a page rather than importing it, so nothing needs to be
+        # built first; what it does need is a driver, and the checkout has none.
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/ppt" && cd "$RUNNER_TEMP/ppt"
+          npm init -y >/dev/null 2>&1
+          npm i --no-audit --no-fund puppeteer-core@23 >/dev/null
+          echo "PPT=$RUNNER_TEMP/ppt/node_modules/puppeteer-core" >> "$GITHUB_ENV"
+      - name: A destructive control asks twice, on the control, in every shipped copy
+        run: |
+          set -e
+          node web/tests/confirm-two-press-regression.mjs | tee "$RUNNER_TEMP/two-press.txt"
+          if grep -q 'NOT RUN' "$RUNNER_TEMP/two-press.txt"; then
+            echo "FAIL: the press half did not run - $(grep 'NOT RUN' "$RUNNER_TEMP/two-press.txt")"
+            echo "      A test that skips in CI is worse than one that fails."
+            exit 1
+          fi
+          echo "the press half ran: $(grep -c '^ok ' "$RUNNER_TEMP/two-press.txt") assertion(s) printed ok"
+
   feed-rebuild:
     # The desktop release used to wait for a feed rebuild that a cron was supposed to produce. That cron
     # is set to every 15 minutes and GitHub fires it every 1.5 to 2 hours on a quiet repository, so a
