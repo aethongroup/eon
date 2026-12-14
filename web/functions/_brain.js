@@ -67,6 +67,18 @@ export function turns(rows, maxText) {
   return rows.map(h => `${h.role}: ${neutral(cut(h.text, maxText))}`).join('\n');
 }
 
+/* Spend rows: one per Workers AI call, with the neurons the response reported. Posts to the fleet
+   collector on datum-tr, which writes them to the Analytics Engine dataset ai_spend. Fire and forget:
+   accounting never breaks a reply. Copy of aethongroup/ai-spend spend.js, inlined because these
+   Pages Functions have no shared package. */
+function spendAI(product, model, route, result) {
+  try {
+    const n = result && result.usage && Number(result.usage.neurons);
+    const body = JSON.stringify({ product: product, model: String(model || ''), route: route, neurons: Number.isFinite(n) && n > 0 ? n : 0 });
+    fetch('https://datum-tr.aethongroup.workers.dev/spend', { method: 'POST', headers: { 'content-type': 'application/json' }, body }).catch(function () {});
+  } catch (e) { /* accounting never breaks a reply */ }
+}
+
 // Model routes. Server-side only: no provider or model name is ever returned to a client.
 const CF_MODEL = '@cf/openai/gpt-oss-20b';
 const GEMINI_MODEL = 'gemini-3.1-flash-lite';
@@ -87,6 +99,7 @@ async function askWorkers(env, prompt, timeoutMs) {
       max_tokens: 1200,
       temperature: 0.7,
     });
+    spendAI('eon', CF_MODEL, 'brain', r);
     const t = typeof r === 'string' ? r : (r && (r.response || r.result || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '';
     return String(t).trim() ? { text: String(t) } : { error: 'brain_unavailable' };
   } catch (e) {
@@ -106,6 +119,7 @@ async function askWorkersLlama(env, prompt, timeoutMs) {
       max_tokens: 1200,
       temperature: 0.7,
     });
+    spendAI('eon', CF_MODEL_FALLBACK, 'brain-fallback', r);
     const t = typeof r === 'string' ? r : (r && (r.response || r.result || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '';
     return String(t).trim() ? { text: String(t) } : { error: 'brain_unavailable' };
   } catch (e) {
