@@ -113,6 +113,25 @@ jobs:
             fi
             sleep 20
           done
+          # The deploy finished; did it promote? A red deploy can have promoted (today's eon deploys do - the
+          # feed step after the promotion is the red one) and a red deploy can have failed to promote. Cutting
+          # on the second would publish a desktop build for a page nobody can reach, so the served version is
+          # read once here and compared with the version this bump wrote.
+          SERVED=""
+          for i in $(seq 1 6); do
+            SERVED=$(curl -sS --max-time 20 "https://aethon-eon.pages.dev/version.json" 2>/dev/null \
+              | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
+            echo "served version, attempt $i: '${SERVED:-nothing readable}' (this bump: $V)"
+            [ "$SERVED" = "$V" ] && break
+            sleep 10
+          done
+          if [ "$SERVED" != "$V" ]; then
+            echo "COULD-NOT-RUN: the site is serving version '${SERVED:-nothing readable}', not the $V this bump wrote, so the deploy did not promote. No desktop release was cut: publishing one now would ship a build for a page nobody can reach."
+            echo "                What to do: read the site deploy for $SHA and find why it did not promote, then dispatch this workflow again with version $V."
+            exit 3
+          fi
+          echo "the site serves $V, which is what this bump wrote, so the page and the release can move together"
+
           echo "dispatching $DESKTOP_REPO eon-desktop.yml for $V"
           curl -sS -o /tmp/disp.json -w 'dispatch HTTP %{http_code}\n' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
