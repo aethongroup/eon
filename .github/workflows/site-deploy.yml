@@ -155,6 +155,27 @@ jobs:
           fi
           echo "build $ID is the fingerprint of the served bytes"
           echo "EON_WEB_BUILD=$ID" >> "$GITHUB_ENV"
+      - name: The pinned tools apply the rule this product publishes
+        shell: bash
+        env:
+          # read-only: two files from aethon-desktop's main, nothing is written to it
+          GITHUB_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          # WHY THIS STEP EXISTS
+          # On 14 December this deploy named a release eon-web-v9fa375e-s2acb5bf while the zip inside it
+          # said build e0c941ba. Nothing in either derivation was broken: the tools were pinned at f6e197b3,
+          # whose products.json still declared eon's rule as id_def 2 and carried no fingerprint block, while
+          # the product had moved to id_def 4 on 13 December. One fact - which rule applies - recorded twice,
+          # with nothing forcing the two to agree. Moving that pin fixed the instance; this is the class.
+          # The guard is read from main rather than from the pin, so the check itself cannot be an old one,
+          # and it names every product whose rule the pin is behind - not only this one.
+          gh api "repos/aethongroup/aethon-desktop/contents/tools/release/products.json?ref=main" \
+            -H "Accept: application/vnd.github.raw" > /tmp/main-products.json
+          gh api "repos/aethongroup/aethon-desktop/contents/tools/release/pin-def-guard.mjs?ref=main" \
+            -H "Accept: application/vnd.github.raw" > /tmp/pin-def-guard.mjs
+          node /tmp/pin-def-guard.mjs --pin pinned --main /tmp/main-products.json
+
       - name: Deploy, with the Functions beside the site
         shell: bash
         env:
