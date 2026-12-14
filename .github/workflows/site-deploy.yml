@@ -285,9 +285,16 @@ jobs:
       - name: The deployed site answers its API as data, not with its own page
         shell: bash
         env:
-          # An independent route on the same Cloudflare account that answers as data. Without it the gate
-          # cannot tell an account-wide outage from a missing Functions bundle, and it says so rather than
-          # guessing; the variable is set in this repository's settings.
+          # An independent route on the same Cloudflare account that answers as data, served by a FUNCTION.
+          # Without it the gate cannot tell an account-wide outage from a missing Functions bundle, and it
+          # says so rather than guessing; the variable is set in this repository's settings.
+          #
+          # A control has to be the same kind of thing as the measurement. This variable first held the
+          # download router's /version/eon/web, which answers 200 application/json - and it is a static file,
+          # so it witnessed nothing about whether Functions are invoked. The gate passed on it and then read
+          # the target's 404 as the target's own fault, which is more dangerous than refusing, because a
+          # green from the wrong mechanism looks like evidence. It is https://cortex-datum.pages.dev/api/health
+          # now: a Function, measured answering as data twice on 2026-12-14.
           ASSERT_PAGES_API_CONTROL: ${{ vars.ASSERT_PAGES_API_CONTROL }}
         run: |
           # A Pages deploy that carries no Functions bundle answers /api/* with the app page: a 200, alive
