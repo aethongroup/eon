@@ -359,34 +359,82 @@ jobs:
           # the Worker (ask-feed-rebuild.sh says so in as many words). A static rule also wins over the
           # Worker, so nothing the Worker does can move it.
           echo "asking for the feed rebuild that writes the /latest rules at $(date -u +%H:%M:%SZ)"
+          ASKED=$(date -u +%s)
           gh workflow run downloads-page.yml --repo aethongroup/aethon-desktop --ref main
+          # WHICH RUN DID THAT DISPATCH MAKE. `gh workflow run` answers with no id, so the run is found by
+          # asking the runs API for the newest dispatch created at or after this moment. Without it, the wait
+          # below is a sleep against a chain whose length nobody measured: on 2026-12-14 six deploys went red
+          # reading /latest three minutes after asking, and each had dispatched a feed run that took between
+          # ten and twenty-three minutes or failed outright. A red that means "the check was impatient" is a
+          # red nobody can act on, and it also hid the feed run's own failure behind a sentence about /latest.
+          RUN=""
+          for i in $(seq 1 20); do
+            RUN=$(gh run list --repo aethongroup/aethon-desktop --workflow downloads-page.yml --limit 15 \
+                    --json databaseId,event,createdAt \
+                  | jq -r --argjson t "$ASKED" '[.[] | select(.event == "workflow_dispatch") | select((.createdAt | fromdateiso8601) >= $t - 5)] | sort_by(.createdAt) | last | .databaseId // empty')
+            if [ -n "$RUN" ]; then break; fi
+            sleep 3
+          done
+          if [ -z "$RUN" ]; then
+            echo "COULD-NOT-RUN: the feed rebuild was asked for at $(date -u -d "@$ASKED" +%H:%M:%SZ) and no workflow_dispatch run of downloads-page.yml appeared in the next 60 s, so nothing here shows the /latest rule was asked to move. The release is published; the rule is unproven."
+            exit 3
+          fi
+          echo "the feed rebuild is run $RUN; the rule waits on it, so this waits on it too"
+          # THE RULE MOVES WHEN THAT RUN FINISHES, NOT ON A CLOCK. The ten-minute wait below is a ceiling on
+          # how long this step watches, not the patience of the check: the job's own 20 minutes is the
+          # backstop and a deploy spends about five of them before this step. Measured 2026-12-14: feed runs
+          # that concluded took 618 s, 872 s and 1403 s, so a run still going at ten minutes is reported as
+          # unmeasured - it is not evidence about the release either way.
+          ST=""; CONCL=""
+          for i in $(seq 1 60); do
+            read -r ST CONCL < <(gh run view "$RUN" --repo aethongroup/aethon-desktop --json status,conclusion \
+                                   --jq '"\(.status) \(.conclusion // "-")"')
+            if [ "$ST" = "completed" ]; then break; fi
+            sleep 10
+          done
+          CHAIN=$(( $(date -u +%s) - ASKED ))
+          if [ "$ST" != "completed" ]; then
+            echo "COULD-NOT-RUN: the feed rebuild run $RUN was still '$ST' ${CHAIN}s after it was asked for, so the /latest rule was never read. This says nothing about the release, which is published and named by /version/eon/web."
+            exit 3
+          fi
+          if [ "$CONCL" != "success" ]; then
+            # The feed's own failure is the cause, and it is named here rather than left to be rediscovered:
+            # a deploy that says "/latest is behind" sends the next person to the rule when the run that
+            # writes the rule never finished.
+            FAILED=$(gh api "repos/aethongroup/aethon-desktop/actions/runs/$RUN/jobs" \
+                       --jq '[.jobs[] | . as $j | $j.steps[]? | select(.conclusion == "failure") | "\($j.name) / \(.name)"] | join(", ")' 2>/dev/null || true)
+            echo "COULD-NOT-RUN: the feed rebuild run $RUN concluded '$CONCL' after ${CHAIN}s, at ${FAILED:-a step this token cannot name}, so the /latest rule was never rewritten and was not read. The release itself is published and /version/eon/web names it; this red is the feed, not the artifact."
+            exit 3
+          fi
+          echo "the feed rebuild run $RUN concluded success after ${CHAIN}s; reading the rule it wrote"
           ok=0
           rc=0
-          # WHY THE CALL IS INSIDE AN `if`: this script runs under `set -e`, so a bare `node ...` that
-          # exits non-zero kills the step before `rc=$?` can read it. On 2026-12-14 at 06:02Z that is
-          # exactly what happened: the release published, the rebuild was asked for, the first verify
-          # read two seconds later exited non-zero, and the twelve-read patience below never ran once.
-          # The loop is the point; a read that says "not resolved yet" is not the failure it retries.
-          for i in $(seq 1 12); do
+          # The run concluding is not the same instant as its deploy landing, so a short bounded read follows.
+          # Short on purpose: the rule is written by that run, and a rule still wrong a minute after the run
+          # ended is a rule that did not move, which is the fact this step exists to report.
+          for i in $(seq 1 6); do
             if node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1; then
               rc=0; ok=1; break
             else
               rc=$?
             fi
-            echo "read $i of 12: not resolved yet (exit $rc), waiting 15 s"
-            sleep 15
+            echo "read $i of 6 after the feed run: not resolved yet (exit $rc), waiting 10 s"
+            sleep 10
           done
+          TOTAL=$(( $(date -u +%s) - ASKED ))
           if [ "$ok" != 1 ]; then
             # The verifier grades three ways and this step has to say which one it got, or a document that
             # has not rebuilt reads as a broken release: exit 3 is "the readings disagree", exit 1 is a
             # verdict that the release is wrong. Both are red here; only one of them is about the release.
             if [ "$rc" = "3" ]; then
-              echo "COULD-NOT-MEASURE: the verifier could not read one answer (exit 3) within three minutes of the rules being asked for."
+              echo "COULD-NOT-MEASURE: the verifier could not read one answer (exit 3) ${TOTAL}s after the rules were asked for, with the feed run green."
             else
-              echo "FAIL: the verifier read both answers and the release does not match them (exit $rc)."
+              echo "FAIL: the verifier read both answers and the release does not match them (exit $rc), ${TOTAL}s after the rules were asked for, with the feed run green."
             fi
             tail -5 /tmp/router-catchup.txt || true
             echo "The release is published and /version/eon/web names it; only the static /latest rule is behind."
             exit 1
           fi
-          echo "the router resolves the release at $(date -u +%H:%M:%SZ)"
+          # The measurement the next person needs, printed on every run rather than rediscovered: how long
+          # the chain actually took, and how much of it was the feed run.
+          echo "the router resolves the release at $(date -u +%H:%M:%SZ); chain ${TOTAL}s from asking the feed to the rule agreeing, of which the feed run $RUN was ${CHAIN}s"
