@@ -133,10 +133,14 @@ function blankedForHash(rel, data) {
   const text = data.toString('utf8');
   return Buffer.from(text.replace(lit.re, m => m.replace(/'[^']*'/, "'vID'")), 'utf8');
 }
+/* The exact set of files the id is a hash of. Named in one place so the guard that asks git whether it tracks
+   them cannot drift from the hash it is guarding. */
+export function hashedFiles(src = SRC) {
+  return walk(src).filter(rel => rel !== 'sw.js' && rel !== 'index.html' && rel !== 'version.json').sort();
+}
 export function contentFingerprint(src = SRC) {
   const h = crypto.createHash('sha256');
-  for (const rel of walk(src).sort()) {
-    if (rel === 'sw.js' || rel === 'index.html' || rel === 'version.json') continue;
+  for (const rel of hashedFiles(src)) {
     h.update(rel); h.update('\0'); h.update(blankedForHash(rel, fs.readFileSync(path.join(src, rel))));
   }
   return h.digest('hex').slice(0, 8);
