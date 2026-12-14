@@ -490,4 +490,4 @@ jobs:
           fi
           # The measurement the next person needs, printed on every run rather than rediscovered: how long
           # the chain actually took, and how much of it was the feed run.
-          echo "the router resolves the release at $(date -u +%H:%M:%SZ); chain ${TOTAL}s from asking the feed to the rule agreeing, of which the feed run $RUN was ${CHAIN}s"
+          echo "the router resolves the release at $(date -u +%H:%M:%SZ); chain ${TOTAL}s from asking the feed to the rule agreeing"
