@@ -112,7 +112,7 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='e0c941ba';
+var VER='0118bf2f';
 var RELEASE='1.12.23';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
@@ -544,6 +544,20 @@ function lkTwo(d){
     '<div class="lk-line mu sm">'+esc(line)+'</div>'+
     lkFeed(4)+lkBottom(d)
 }
+/* The first screen a person ever sees. It used to be lkTwo's graph with no nodes in it: a ring in the middle
+   of an empty panel, four zero counts above it, and the starter gallery - the one thing that says what the app
+   is for - starting below the fold because the graph is taller than a 1280x800 window. Measured on 2026-12-14
+   from a photographed first-run window: four zeros and an empty ring, which reads as a product that does not
+   work even though the gallery was there, off-screen. So with nothing to draw, the page says so in a line and
+   puts the gallery first; the graph comes back the moment there is an entity to put in it. */
+function lkEmpty(d){
+  var chips=[['Neural load',lkPct(d.load)],['Events today',N(d.today)],['Running tasks',N(d.tasks)],['Waiting for you',N(d.wait)]].map(function(c){
+    return '<div class="lkc"><span>'+L(c[0])+'</span><b>'+c[1]+'</b></div>'
+  }).join('');
+  return lkLive()+'<div class="lk-chips">'+chips+'</div>'+
+    '<div class="sm" style="margin-top:12px">'+L('No entities yet, so there is no graph to draw. Start from a starter EON below - one tap creates a real entity with its own keys - or create one from scratch.')+'</div>'+
+    '<div class="row" style="margin-top:10px"><a class="btn" href="#/new">'+L('Create a new entity')+'</a><a class="btn g" href="#/entities">'+L('What an entity is')+'</a></div>';
+}
 function vHome(){
   var d=lkData(),one=look()==='1',firstRun=!d.n;
   var mems=d.es.reduce(function(a,e){return a+e.mem.length},0);
@@ -551,8 +565,9 @@ function vHome(){
   var qc='<a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a>';
   /* First run keeps the starter gallery first: a person who opens this with nothing yet gets something
      that shows what the app is for, and both looks keep it in the same place. */
-  return '<div class="dh"><div class="lk lk'+(one?'1':'2')+'">'+(one?lkOne(d):lkTwo(d))+'</div>'+
-   (firstRun?starterCards():'')+
+  var graph='<div class="lk lk'+(one?'1':'2')+'">'+(firstRun?lkEmpty(d):(one?lkOne(d):lkTwo(d)))+'</div>';
+  return '<div class="dh">'+(firstRun?starterCards()+graph:graph)+
+   (firstRun?'':'')+
    '<div class="dh-a"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3>'+qc+'</div></div>'+
    '<div class="dh-b"><div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+
    '<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+dlCard()+'</div>'+

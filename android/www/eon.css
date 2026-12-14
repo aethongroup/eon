@@ -144,7 +144,12 @@ details summary{cursor:pointer}.nh{animation:pulse 3s ease-in-out infinite;trans
  .dh-top .stat{padding:20px}.dh-top .stat b{font-size:38px}
  .dh-a{grid-column:1}.dh-b{grid-column:2}.dh-c{grid-column:3}
  .dh-a .ag{margin-bottom:14px}
- .eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px}.eg .ag{margin:0}
+ /* The starter gallery is a direct child of .dh, which is a multi-column grid at this width, so without
+    spanning it the gallery was one column of cards in a third of the window with a band of nothing beside
+    every description. min() in the track floor is what lets it collapse: 380px never fits a phone, so the
+    floor becomes the container width there and the grid falls to one column instead of overflowing. */
+ .dh>.sec,.dh>.eg{grid-column:1/-1}
+ .eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:16px}.eg .ag{margin:0}
  .ng{display:grid;grid-template-columns:1.5fr 1fr;gap:22px;align-items:start}.ng-l .card svg{max-height:640px}
  .ed{display:grid;grid-template-columns:460px 1fr;gap:22px;align-items:start}.ed-l{position:sticky;top:18px}
  .ed-l .tabs{flex-wrap:wrap}.chat{max-height:62vh}
