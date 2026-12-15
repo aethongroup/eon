@@ -112,7 +112,7 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='187f824b';
+var VER='a3dea00a';
 var RELEASE='1.12.25';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
@@ -1401,6 +1401,31 @@ window.__aethonOtaState={current:VER,latest:'',available:false,visible:false,dis
   snapshot:function(){return {current:otaInstalled(),latest:OTA.latest,available:OTA.available,visible:OTA.visible,dismissed:OTA.dismissed,checking:OTA.checking,checkedAt:OTA.checkedAt,platform:OTA.platform,url:OTA.url}}};
 
 /* ---------- router ---------- */
+/* :has() is not parsed by a WebView older than Chrome 105, and a stylesheet drops a rule it cannot parse,
+   so eleven rules in eon.css did nothing at all on those devices with no error anywhere but a console
+   nobody reads (measured on a device by the CORTEX lane, 2026-12-15: "#root:has(.window:not(.min)) is not
+   a valid selector"). Every one of the eleven asked the same shape of question - does this container hold
+   X - so the question is answered here, once, with plain querySelector, and written as a class the CSS
+   reads on every engine. Where :has() parses the rules apply exactly as before, because the class is
+   written from the same predicate; where it does not, they apply too.
+   Three questions, three classes: a page holding the composer, a row holding a switch, the account slot
+   holding the compact button (that one is mounted after render by the shared account script). */
+function syncHasContainers(){
+  function mark(sel,cls,child){
+    var els=document.querySelectorAll(sel);
+    for(var i=0;i<els.length;i++){
+      var want=!!els[i].querySelector(child);
+      if(els[i].classList.contains(cls)!==want) els[i].classList.toggle(cls,want);
+    }
+  }
+  mark('.pg','has-composer','.composer');
+  mark('.tg','has-sw','.sw');
+  mark('.dacc','has-compact','.datum-account-btn.compact');
+}
+/* The account button is mounted after render by the shared account script, and a view can be redrawn by a
+   fetch, so the classes are re-synced on any child or class change inside #app rather than only at render.
+   A class toggle only fires this when the class actually changed, so it settles after one pass. */
+(function(){function install(){try{var app=document.getElementById('app');if(app&&window.MutationObserver){new MutationObserver(function(){syncHasContainers()}).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}}catch(e){}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();})();
 function render(){
   applyTheme();var h=location.hash||'#/',app=$('#app'),inner,route=h,m;
   if(h.indexOf('#/e/')===0){var id=h.slice(4);inner=vEntity(id);route='#/entities'}
@@ -1410,7 +1435,7 @@ function render(){
   $('#bL').onclick=openLangs;
   if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();instBind();lookBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
   if(h==='#/relations'&&tok()&&!relState.loaded&&!relState.loading){relState.loading=true;relLoad().then(render)}if(h==='#/messages'&&tok()&&!msgState.loading&&!msgState.items.length){msgState.loading=true;msgLoad().then(render)}if(h==='#/governance'&&tok()&&!govState.loading&&!govState.reports.length){govState.loading=true;govLoad().then(render)}if(h==='#/federation'&&tok()&&!fedState.loading&&!fedState.profiles.length){fedState.loading=true;fedLoad().then(render)}
-  window.scrollTo(0,h.indexOf('#/e/')===0?sc:sc);try{fitBottom()}catch(e){}try{fitAccount()}catch(e){}
+  window.scrollTo(0,h.indexOf('#/e/')===0?sc:sc);try{fitBottom()}catch(e){}try{fitAccount()}catch(e){}try{syncHasContainers()}catch(e){}
 }
 document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('[data-go]');if(a){tab=a.getAttribute('data-go').split(':')[1]}});
 setInterval(function(){var c=document.getElementById('clk');if(c)c.textContent=isoV(new Date().toLocaleTimeString(lang==='en'?'en':lang+'-u-nu-latn', {hour:'2-digit',minute:'2-digit',second:'2-digit'}))},1000);
