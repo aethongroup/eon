@@ -86,7 +86,7 @@ function serve(mode) {
 async function deployCheck(mode) {
   const { server, port } = await serve(mode);
   try {
-    return await execFileAsync('node', [root + 'tools/check-deploy.mjs', `http://127.0.0.1:${port}`, '--wait', '1'], { encoding: 'utf8' })
+    return await execFileAsync('node', [root + 'tools/check-deploy-eon.mjs', `http://127.0.0.1:${port}`, '--wait', '1'], { encoding: 'utf8' })
       .then((out) => ({ status: 0, ...out }))
       .catch((e) => ({ status: typeof e.code === 'number' ? e.code : 1, stdout: String(e.stdout || ''), stderr: String(e.stderr || '') }));
   } finally { server.close(); }

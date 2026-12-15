@@ -1,4 +1,26 @@
 #!/usr/bin/env node
+/* EON's own deploy check - a fork of the shared tools/release/check-deploy.mjs, deliberately not a copy.
+ *
+ * NAME COLLISION, resolved 2026-12-15: aethongroup/aethon-desktop carries tools/release/check-deploy.mjs,
+ * the shared tool, and the org scan could not tell it apart from this file because the basenames matched.
+ * The two are not the same tool. Adopting the shared bytes here would change what this gate does, not only
+ * how it is called:
+ *
+ *   - THIS FILE POLLS. The production alias trails a deploy by ten to twenty seconds, so it re-reads the
+ *     host until the build id it wants appears or --wait seconds run out (45 by default). That poll is the
+ *     gate: it answers "is the deploy that just happened live yet", which is the question EON's release
+ *     legs ask immediately after publishing.
+ *   - THE SHARED FILE SETTLES AND CHECKS ONCE. It takes <dir-or-url>, applies a byte floor to the entry
+ *     pages it is given, drives a page for script errors and frame count, and exits 3 when it cannot
+ *     measure. It answers "is this tree fit to deploy / did this page come up intact", not "has the alias
+ *     caught up".
+ *
+ * Those are different questions with different failure modes, so this file keeps its behaviour and its
+ * name says whose it is. It is called by tools/check-deploy-test.sh, web/tests/version-json-regression.mjs
+ * and web/DEPLOY.md. If you are looking for the shared directory-and-page gate, you want
+ * tools/release/check-deploy.mjs in aethon-desktop, not this file.
+ */
+
 /* Is the production host serving the build that is on disk?
  *
  * Two different things get printed next to the word "build" in this product, and confusing them is how a
