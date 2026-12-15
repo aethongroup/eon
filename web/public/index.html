@@ -44,6 +44,11 @@
 <script src="federation-crypto.js?v=3f1e247d"></script>
 <script src="tracking-ar.js?v=5d49fc55"></script>
 <script src="eon.js?v=13c699d7"></script>
+<!-- The single sign-in handler, pinned (tools/release/datum-oauth.pin.json). It defines
+     window.DatumOAuth, which the shared sign-in return calls with (code, state) after the app catches
+     the callback navigation, and which the account control starts the flow through. Same URL and pin
+     as LUCID's; a product may not ship a second handler. -->
+<script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=b627e044" defer></script>
 <!-- The account control comes from https://datumhq.pages.dev/datum-account.js. Change it there, not in a copy here. -->
 <script src="https://datumhq.pages.dev/datum-account.js" defer></script>
 </body>
