@@ -18,7 +18,7 @@ mode = sys.argv[2]
 BUILD = json.load(open(os.path.join(sys.argv[3], 'VERSION.json')))
 html = ('<!doctype html><html><head><meta name="build" content="%s">'
         '<meta name="fingerprint" content="e5412794"></head><body>EON</body></html>') % BUILD['build']
-sw = "var CACHE='eon-%s-312eddc0';" % BUILD['build']
+sw = "var CACHE='eon-v%s';" % BUILD['build']
 version = json.dumps({"product": "eon", "version": BUILD['product'], "build": BUILD['build'],
                       "fingerprint": "e5412794", "cache": "eon-%s-312eddc0" % BUILD['build']})
 class H(http.server.BaseHTTPRequestHandler):

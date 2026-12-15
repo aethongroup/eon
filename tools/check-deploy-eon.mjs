@@ -57,7 +57,14 @@ async function read() {
      health empty so the run fails on a missing build id instead of throwing. */
   let health = {};
   try { health = JSON.parse((await get(base + '/api/health')) || '{}'); } catch { health = {}; }
-  const sw = split(((await get(base + '/sw.js')) || '').match(/eon-([0-9]+\.[0-9]+-[0-9a-f]{6,})/)?.[1]);
+  /* The worker's cache name is the served build, and it has changed shape twice: it was
+     'eon-<version>-<fingerprint>' (0.83-63cb5411), and since the build id became a content digest it is
+     'eon-v<build>' (eon-v187f824b). The old pattern matched neither the tree nor this fixture, so the worker
+     line always read '(none)' and this check could never pass - a gate that is red for a reason that has
+     nothing to do with the deploy. Both shapes are read here, and a cache name in neither shape still reads
+     as no build rather than as a pass. */
+  const swRaw = ((await get(base + '/sw.js')) || '').match(/eon-(v[0-9a-f]{6,}|([0-9]+\.[0-9]+)-[0-9a-f]{6,})/)?.[1] || '';
+  const sw = /^v/.test(swRaw) ? { id: swRaw.slice(1), fp: '' } : split(swRaw);
   /* /version.json is the machine-readable stamp. A 200 that carries HTML - the site's fallback page - is the
      worst answer a drift check can get: a hit that reads nothing. So it is parsed, and a body that is not JSON
      fails the deploy just as loudly as a wrong build id. */
