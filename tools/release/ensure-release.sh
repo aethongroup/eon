@@ -40,6 +40,10 @@ case "${1:-} ${2:-}" in
     # mkdir is atomic: exactly one process can create the directory, the other sees it exists.
     if mkdir "$STATE/lock" 2>/dev/null; then
       sleep "${CREATE_DELAY:-0}"
+      # The counter is the ground truth of how many creates actually happened, so a failure can say whether
+      # the lock raced or the script mis-reported which leg created it. Two legs both claiming to have created
+      # it, with a counter of one, is a reporting bug; a counter of two is a lock that did not hold.
+      echo "create" >> "$STATE/creates"
       : > "$STATE/release"
       echo "created"
       exit 0
@@ -66,11 +70,16 @@ STUB
     if [ "$rc" != "0" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL concurrent-$side: exit $rc, wanted 0"; sed 's/^/    /' "$st/$side.out"; fi
   done
   created=$(grep -l 'created by this run' "$st/a.out" "$st/b.out" 2>/dev/null | wc -l)
-  if [ "$created" != "1" ]; then
-    bad=$((bad+1)); echo "SELF-TEST FAIL concurrent: $created leg(s) said they created it, wanted exactly 1"
+# no-fail: grep -c exits 1 when it counts zero, and zero is the count this line wants - the number is read on the next line, so a swallow here hides nothing
+  actual=$(grep -c '^create$' "$st/race/creates" 2>/dev/null || true)
+  actual=${actual:-0}
+  if [ "$created" != "1" ] || [ "$actual" != "1" ]; then
+    bad=$((bad+1))
+    echo "SELF-TEST FAIL concurrent: $created leg(s) said they created it and $actual create(s) actually happened, wanted 1 and 1"
+    echo "    (a counter of 1 with two claims is the script mis-reporting; a counter of 2 is a lock that did not hold)"
     sed 's/^/    a: /' "$st/a.out"; sed 's/^/    b: /' "$st/b.out"
   else
-    echo "PASS self-test: two concurrent creates -> exactly one created it, and the other says another leg won"
+    echo "PASS self-test: two concurrent creates -> one create actually happened, one leg says it did, and the other says another leg won"
   fi
   if [ -f "$st/race/release" ] && [ "$(ls "$st/race" | grep -c '^release$')" = "1" ]; then
     echo "PASS self-test: one release exists afterwards, not a twin"
