@@ -11,6 +11,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # One run per workflow per ref: a new push supersedes its predecessor, because two runs of a check on
+  # trees ten minutes apart are one run and one wasted pool slot (tools/ci/concurrency-rule.md, rule 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tree-check:
     runs-on: ubuntu-latest

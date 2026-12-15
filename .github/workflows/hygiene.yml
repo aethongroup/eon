@@ -15,6 +15,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # One run per workflow per ref: a new push supersedes its predecessor, because two runs of a check on
+  # trees ten minutes apart are one run and one wasted pool slot (tools/ci/concurrency-rule.md, rule 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   defaulted-inputs:
     # A fallback that turns a missing input into a plausible one is how a check stops being a check.
