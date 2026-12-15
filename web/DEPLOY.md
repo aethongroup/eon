@@ -62,7 +62,7 @@ would serve a page that disagrees with what it says about itself.
 ## Checking a deploy
 
 ```
-node tools/check-deploy.mjs
+node tools/check-deploy-eon.mjs
 ```
 
 It reads the page, the worker, the build endpoint and `/version.json`, and refuses a deploy whose
