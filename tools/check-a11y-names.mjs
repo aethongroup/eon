@@ -12,13 +12,6 @@
  * It reads the renderer sources rather than a rendered page, so it catches the shape at the source: a
  * <button> whose body is empty and whose tag carries no aria-label. A button whose only content is an icon
  * or a glyph has to carry an aria-label, and this refuses it until it does.
- *
- * What the name has to say, since presence is not the whole of it. The rule, in the words it was given in:
- * the name says what pressing does, the title says what the control is about, and "Theme" as a name is the
- * failure case that looks like a success. It is a real word, it passes a presence check, and it tells a screen
- * reader nothing about what pressing it will do. EON's theme toggle carried a title and no name until
- * 2026-12-13; it now announces "Switch to dark" in light and "Switch to light" in dark, read back out of the
- * accessibility tree rather than off the attribute, because the tree is what a screen reader receives.
  */
 import fs from 'node:fs';
 import path from 'node:path';
