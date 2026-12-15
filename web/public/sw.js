@@ -5,7 +5,7 @@ self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     /* only paths that answer 200 directly. Cloudflare Pages redirects /index.html to / with a 308, and a
        redirecting entry makes cache.add reject, which would leave the offline navigation fallback empty. */
-    return Promise.all(['./', 'eon.css?v=19f87632', 'eon-open.js?v=d1fe4772', 'federation-crypto.js?v=3f1e247d', 'tracking-ar.js?v=5d49fc55', 'eon.js?v=13c699d7', 'https://datumhq.pages.dev/datum-oauth.v1.js?v=b627e044'].map(function (u) { return c.add(u).catch(function () {}); }));
+    return Promise.all(['./', 'eon.css?v=19f87632', 'eon-open.js?v=d1fe4772', 'federation-crypto.js?v=3f1e247d', 'tracking-ar.js?v=5d49fc55', 'eon.js?v=13c699d7'].map(function (u) { return c.add(u).catch(function () {}); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {

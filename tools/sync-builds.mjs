@@ -94,7 +94,12 @@ export function stampAssetVersions(src = SRC) {
 export function stampPrecache(src = SRC) {
   const html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
   const assets = [...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"?]+\?v=[0-9a-f]{8})"/g)].map(m => m[1]);
-  const want = ['./', ...assets];
+  /* Only what the worker can cache from its own origin. A label on another host (the pinned sign-in handler at
+     datumhq.pages.dev, added 2026-12-15) is a no-cors cross-origin request, which comes back opaque with status
+     0, and cache.addAll rejects on any response that is not ok: precaching it would not make the app work
+     offline, it would stop the worker installing and the app would lose offline entirely. The worker caches the
+     shell it owns; a cross-origin script is fetched by the page like any other external script. */
+  const want = ['./', ...assets.filter((u) => fs.existsSync(path.join(src, u.split('?')[0])))];
   const swPath = path.join(src, 'sw.js');
   let sw = fs.readFileSync(swPath, 'utf8');
   const re = /Promise\.all\(\[[^\]]*\]/;
