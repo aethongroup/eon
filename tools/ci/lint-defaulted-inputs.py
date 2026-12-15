@@ -1061,9 +1061,14 @@ def write_exceptions(hits):
 # fallback(s), 49 stale frozen entries" - a confident verdict about 1547 files it had never opened,
 # and a stale list that invited someone to delete 49 entries from the real tree. The count of files it
 # walked was printed and nobody read it. So the count is now a gate: below this floor the check refuses
-# to answer at all. The repository tree is 1547 files today; a tree under a third of that is not this
-# repository, whatever it claims.
-MIN_FILES = 500
+# to answer at all. The floor is a third of the tree it guards, and it is set from the tree it runs in.
+# 2026-12-15: this check moved into aethongroup/eon, whose HEAD holds 946 files of which this check reads
+# 459. The 500 it carried was a third of the aethon-desktop tree (1547 files) and had never been true
+# here, so a complete checkout of this repository was refused as "not the repository tree" and every push
+# went red on a green tree. A third of 946 is 315, so the floor is 300: still far above the stub tree that
+# produced the bad verdict on 2026-12-10 (one run.sh and a tools directory), and below anything this
+# repository can walk.
+MIN_FILES = 300
 
 
 LEDGER = os.path.join(ROOT, 'tools/ci/pre-existing-gates.json')

@@ -71,8 +71,13 @@ STUB
   done
   created=$(grep -l 'created by this run' "$st/a.out" "$st/b.out" 2>/dev/null | wc -l)
 # no-fail: grep -c exits 1 when it counts zero, and zero is the count this line wants - the number is read on the next line, so a swallow here hides nothing
-  actual=$(grep -c '^create$' "$st/race/creates" 2>/dev/null || true)
-  actual=${actual:-0}
+# A missing counter file is not zero creates: it is no measurement at all. Defaulting it to 0 would put a
+# number where the answer should be, so the absence is named and the comparison below fails with that name.
+  if [ -f "$st/race/creates" ]; then
+    actual=$(grep -c '^create$' "$st/race/creates" 2>/dev/null || true)
+  else
+    actual="no counter file"
+  fi
   if [ "$created" != "1" ] || [ "$actual" != "1" ]; then
     bad=$((bad+1))
     echo "SELF-TEST FAIL concurrent: $created leg(s) said they created it and $actual create(s) actually happened, wanted 1 and 1"
