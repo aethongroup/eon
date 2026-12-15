@@ -45,7 +45,7 @@ PY
 run() { # mode expected-rc
   python3 "$WORK/serve.py" "$PORT" "$1" "$ROOT" & srv=$!
   sleep 1
-  out=$(node "$ROOT/tools/check-deploy.mjs" "http://127.0.0.1:$PORT" --wait 2 2>&1); rc=$?
+  out=$(node "$ROOT/tools/check-deploy-eon.mjs" "http://127.0.0.1:$PORT" --wait 2 2>&1); rc=$?
   kill $srv 2>/dev/null; wait $srv 2>/dev/null
   if [ "$rc" = "$2" ]; then printf 'ok   %-46s rc=%s\n' "$3" "$rc"
   else printf 'FAIL %-46s rc=%s (want %s)\n     %s\n' "$3" "$rc" "$2" "$(printf '%s' "$out" | grep -E 'api endpoint|STALE|OK:' | head -2 | tr '\n' ' ')"; fail=1; fi
