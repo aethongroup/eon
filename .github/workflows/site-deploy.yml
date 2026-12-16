@@ -168,8 +168,13 @@ jobs:
       - name: The pinned tools apply the rule this product publishes
         shell: bash
         env:
-          # read-only: two files from aethon-desktop's main, nothing is written to it
-          GITHUB_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+          # The built-in token, not a stored one. This step reads two files from aethon-desktop, which is a
+          # public repository, so the run's own token with contents:read is enough - and a second credential
+          # for a public read is one more thing that can go stale. It did: on 2026-12-16 this step died with
+          # "gh: Bad credentials (HTTP 401)" against the stored AETHON_DESKTOP_TOKEN while the token that ran
+          # the job was fine, and the deploy stopped one step before publishing. If aethon-desktop is ever
+          # made private, this step fails loudly with a 404 and that is the moment to store a token again.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # WHY THIS STEP EXISTS
