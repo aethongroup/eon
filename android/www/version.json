@@ -1,8 +1,8 @@
 {
   "product": "eon",
-  "version": "1.12.27",
-  "build": "ff415f86",
-  "fingerprint": "ff415f86",
+  "version": "1.12.28",
+  "build": "e6e5cffc",
+  "fingerprint": "e6e5cffc",
   "packs": "f0bcf3638b27f7b7",
-  "cache": "eon-vff415f86"
+  "cache": "eon-ve6e5cffc"
 }
