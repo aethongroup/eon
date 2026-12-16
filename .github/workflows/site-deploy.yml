@@ -102,7 +102,13 @@ jobs:
           # THE RULE, and it belongs beside the pin: raising id_def and moving every consumer's pin are one
           # change. A product that publishes a rule its own toolchain does not implement fails every deploy
           # until someone notices, and the step that compares them exists to catch it when we forget.
-          ref: 33a39fbd5da9052fdcdc7b4166422b07d8d92640
+          # Moved from 33a39fbd to 55d9bacd on 16 Dec, for the reason the notes above record twice already:
+          # a product raised its rule and the pin stayed behind, so this deploy refused with "1 product(s)
+          # would be derived by a rule older than the one they publish: forge" (site deploy 49844161346, step
+          # 11). The tree was right and the deploy was right; the toolchain that derives the id had not heard
+          # of the rule forge now publishes. Raising id_def and moving every consumer's pin are one change,
+          # and this is EON's half of it.
+          ref: 55d9bacd811e38fdffacaf2987d5a3dde393806e
           path: pinned
       - uses: actions/setup-node@v4
         with:
