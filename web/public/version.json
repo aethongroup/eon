@@ -1,8 +1,8 @@
 {
   "product": "eon",
-  "version": "1.12.28",
-  "build": "e6e5cffc",
-  "fingerprint": "e6e5cffc",
+  "version": "1.12.29",
+  "build": "630b1123",
+  "fingerprint": "630b1123",
   "packs": "f0bcf3638b27f7b7",
-  "cache": "eon-ve6e5cffc"
+  "cache": "eon-v630b1123"
 }
