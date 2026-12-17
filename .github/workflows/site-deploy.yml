@@ -50,6 +50,49 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The credential the release cut needs works, checked before anything is built
+        # A PRECONDITION IS CHECKED BEFORE THE WORK IT GATES, NOT AFTER IT. On 2026-12-17 this workflow
+        # built three web release zips across three deploys and threw every one away, because the step that
+        # publishes them - the last step in the job - was the first place anything noticed that
+        # AETHON_DESKTOP_TOKEN answers 401. Each attempt cost a full build and produced a failure a reader
+        # had to scroll to, and the credential is knowable in the first second of the job.
+        #
+        # This is the same shape as two other faults the same day: a guard placed before its own checkout,
+        # and an artifact assumed to exist because a sibling tree's did. In all three the check sat on the
+        # wrong side of what it depends on. The rule is one rule, and it is stated in aethon-desktop's
+        # tools/release/gate-lessons.md.
+        #
+        # What it can and cannot say: an empty secret, a rejected token (401) and a token that cannot see
+        # the repository (404) are all decided here. Write access is not probed by writing - a check that
+        # creates a release to prove it can would be the defect it is guarding against - so for a classic
+        # PAT the scopes GitHub reports are read instead, and a token whose scopes do not include `repo` is
+        # refused by name. A fine-grained token reports no scope header, and this says so rather than
+        # passing it silently.
+        env:
+          TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -n "${TOKEN:-}" ] || { echo "FAIL: secrets.AETHON_DESKTOP_TOKEN is empty in this repository, so the release cut at the end of this job cannot push anything. Set it before deploying: this run would otherwise build a zip and throw it away."; exit 1; }
+          HDRS=$(mktemp)
+          CODE=$(curl -sS -o /dev/null -D "$HDRS" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/aethongroup/aethon-desktop) || CODE=000
+          case "$CODE" in
+            200) ;;
+            401) echo "FAIL: AETHON_DESKTOP_TOKEN is rejected by GitHub (HTTP 401). It is present and it means nothing, which is why three release files were built and discarded tonight. Replace the secret; nothing in this run can publish until it is replaced."; exit 1 ;;
+            403) echo "FAIL: AETHON_DESKTOP_TOKEN is refused (HTTP 403) reading aethongroup/aethon-desktop. That is a scope or policy refusal, not a network fault."; exit 1 ;;
+            404) echo "FAIL: AETHON_DESKTOP_TOKEN cannot see aethongroup/aethon-desktop (HTTP 404 with a token usually means no access to that repository)."; exit 1 ;;
+            *)   echo "COULD-NOT-RUN: the credential check could not reach the GitHub API (HTTP $CODE), so nothing about the token was decided. This is not a verdict on the token."; exit 3 ;;
+          esac
+          SCOPES=$(awk 'BEGIN{IGNORECASE=1} /^x-oauth-scopes:/{sub(/^[^:]*:[ ]*/,""); gsub(/\r/,""); print}' "$HDRS" | tr -d '\n')
+          if [ -z "$SCOPES" ]; then
+            echo "the token reads aethongroup/aethon-desktop and reports no scope header (a fine-grained token); write access is not proved here and the release cut is what decides it"
+          else
+            echo "the token reads aethongroup/aethon-desktop; scopes reported: $SCOPES"
+            case ",$SCOPES," in
+              *,repo,*) ;;
+              *) echo "FAIL: AETHON_DESKTOP_TOKEN's scopes ($SCOPES) do not include repo, so it cannot create a release in aethongroup/aethon-desktop. The release cut would fail at the end of this job."; exit 1 ;;
+            esac
+          fi
       # The gates are shared, not copied: one reader for the whole fleet, maintained in aethon-desktop
       # (tools/site-gate.py, documented in tools/SITE-GATE.md with the per-project table). A copy here
       # would be the second tree problem in miniature.
