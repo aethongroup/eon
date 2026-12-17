@@ -108,7 +108,12 @@ jobs:
           # 11). The tree was right and the deploy was right; the toolchain that derives the id had not heard
           # of the rule forge now publishes. Raising id_def and moving every consumer's pin are one change,
           # and this is EON's half of it.
-          ref: 55d9bacd811e38fdffacaf2987d5a3dde393806e
+          # Moved from 55d9bacd to 43db830 on 17 Dec, the same class a third time: alhayat-room's id became
+          # derived on main, so the pin that derives with the older rule refuses the deploy with "1 product(s)
+          # would be derived by a rule older than the one they publish: alhayat-room" (site deploy 50037058532,
+          # step 11, on the 1.12.29 bump). 43db830 is the commit that carries alhayat-room's derivation, and it
+          # is a descendant of 55d9bacd, so every other product's rule comes with it.
+          ref: 43db830
           path: pinned
       - uses: actions/setup-node@v4
         with:
