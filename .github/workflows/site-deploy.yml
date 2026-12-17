@@ -113,7 +113,10 @@ jobs:
           # would be derived by a rule older than the one they publish: alhayat-room" (site deploy 50037058532,
           # step 11, on the 1.12.29 bump). 43db830 is the commit that carries alhayat-room's derivation, and it
           # is a descendant of 55d9bacd, so every other product's rule comes with it.
-          ref: 43db830
+          # THE FULL SHA, not the short one: actions/checkout treats anything that is not a 40-character
+          # sha as a ref name, so `ref: 43db830` asked the runner for `refs/heads/43db830*` and the deploy
+          # died at checkout with "git ... failed with exit code 1" (run 50045151311, step 4).
+          ref: 43db83085d9d4b6d0ce34ca5dae8c038cedd9947
           path: pinned
       - uses: actions/setup-node@v4
         with:
