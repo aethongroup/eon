@@ -124,7 +124,15 @@ export function stampPrecache(src = SRC) {
    hashing, the same way build-id.py blanks a product's id-bearing field - so the value is derived from the
    bytes that do not contain it, and writing it back cannot chase itself. */
 const ID_LITERALS = [
-  { rel: 'eon.js', re: /\bvar VER='[^']*'/ }
+  { rel: 'eon.js', re: /\bvar VER='[^']*'/ },
+  /* RELEASE joined on 2026-12-19, for the same reason VER is here: the release number became an OUTPUT of
+     the derivation. tools/derive-build.mjs now steps the patch when the served bytes move and the label has
+     not, so the number is written by a tool rather than typed by a person - and a hash that included it
+     would move whenever the tool wrote it, which is a hash of a page that contains its own label. The cost
+     is real and paid once: blanking a new literal changes the id of a tree whose bytes did not change, so
+     this commit derives a new id and the release number steps with it. A guard that could not pay that cost
+     would be a guard nobody could turn on. */
+  { rel: 'eon.js', re: /\bvar RELEASE='[^']*'/ }
 ];
 /* The bytes, with the id literal blanked - and only the file that carries a literal is ever decoded.
  *
@@ -133,10 +141,13 @@ const ID_LITERALS = [
  * into U+FFFD, and two different binaries could hash to the same id. An id that does not name the bytes is
  * not a content id. tools/ci/fingerprint-fixture.mjs fails on the old rule and passes on this one. */
 function blankedForHash(rel, data) {
-  const lit = ID_LITERALS.find((l) => l.rel === rel);
-  if (!lit) return data;
-  const text = data.toString('utf8');
-  return Buffer.from(text.replace(lit.re, m => m.replace(/'[^']*'/, "'vID'")), 'utf8');
+  const lits = ID_LITERALS.filter((l) => l.rel === rel);
+  if (!lits.length) return data;
+  let text = data.toString('utf8');
+  /* every literal the file carries, not the first one found: eon.js carries two derived values now, and a
+     rule that blanked only one of them would leave the other hashing itself into the id. */
+  for (const lit of lits) text = text.replace(lit.re, m => m.replace(/'[^']*'/, "'vID'"));
+  return Buffer.from(text, 'utf8');
 }
 /* The exact set of files the id is a hash of. Named in one place so the guard that asks git whether it tracks
    them cannot drift from the hash it is guarding. */

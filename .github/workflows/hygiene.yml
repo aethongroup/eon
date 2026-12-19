@@ -86,6 +86,14 @@ jobs:
         # too (the control), and writing the id literal must not move the id.
         working-directory: self
         run: node tools/ci/fingerprint-fixture.mjs
+      - name: The release number moves with the build, derived, and never backwards
+        # The rule the orion-web lane measured on 2026-12-19: two deploys landed while the version stood still,
+        # so the newest download could not be ordered against the site. Seven cases, hermetic - a temp git
+        # tree per case and the host's answer in a file, so the network is never touched. A rule that cannot
+        # be shown to fail is not a guard: leaving eon.js's RELEASE literal out of the hash makes three of
+        # these cases fail, which is how they were checked.
+        working-directory: self
+        run: node tools/derive-build.mjs --selftest
       - name: Every copy of the release number equals VERSION.json, and the code rises above the published floor
         working-directory: self
         env:
