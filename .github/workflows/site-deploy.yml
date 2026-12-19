@@ -173,10 +173,14 @@ jobs:
           # would be derived by a rule older than the one they publish: alhayat-room" (site deploy 50037058532,
           # step 11, on the 1.12.29 bump). 43db830 is the commit that carries alhayat-room's derivation, and it
           # is a descendant of 55d9bacd, so every other product's rule comes with it.
+          # Moved again on 19 Dec to 821b7b46, the same class a fourth time and in the other direction: datum-tv
+          # was declared in products.json on 19 Dec (id_def 2), so a pin older than that declaration refuses the
+          # deploy with "datum-tv: main declares id_def 2 and the pin does not carry this product at all". The pin
+          # names the commit that carries the declaration; a product added on main is a pin move, not a waiver.
           # THE FULL SHA, not the short one: actions/checkout treats anything that is not a 40-character
           # sha as a ref name, so `ref: 43db830` asked the runner for `refs/heads/43db830*` and the deploy
           # died at checkout with "git ... failed with exit code 1" (run 50045151311, step 4).
-          ref: 43db83085d9d4b6d0ce34ca5dae8c038cedd9947
+          ref: 821b7b462e20a2dee5d4c6e307a58aff99f7ed01
           path: pinned
       - uses: actions/setup-node@v4
         with:
