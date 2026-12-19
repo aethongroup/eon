@@ -83,6 +83,23 @@ jobs:
             404) echo "FAIL: AETHON_DESKTOP_TOKEN cannot see aethongroup/aethon-desktop (HTTP 404 with a token usually means no access to that repository)."; exit 1 ;;
             *)   echo "COULD-NOT-RUN: the credential check could not reach the GitHub API (HTTP $CODE), so nothing about the token was decided. This is not a verdict on the token."; exit 3 ;;
           esac
+          # A CREDENTIAL THAT ANNOUNCES ITS OWN DEATH. Until 2026-12-19 this check only knew a token was dead
+          # after GitHub answered 401 - which is how two days of deploys failed on a token that had quietly
+          # expired, with nothing anywhere saying when it would. GitHub publishes no endpoint that reports a
+          # fine-grained token's own expiry, so the date is recorded beside the check and compared: at thirty
+          # days out this fails, naming the date, while the token still works and replacing it is a fill.
+          # When the token is replaced, change this date in the same commit.
+          TOKEN_EXPIRES=2027-12-19
+          DAYS_LEFT=$(( ( $(date -u -d "$TOKEN_EXPIRES" +%s) - $(date -u +%s) ) / 86400 ))
+          echo "AETHON_DESKTOP_TOKEN expires $TOKEN_EXPIRES ($DAYS_LEFT days from this run)"
+          if [ "$DAYS_LEFT" -le 0 ]; then
+            echo "FAIL: AETHON_DESKTOP_TOKEN's recorded expiry ($TOKEN_EXPIRES) is today or past, so this deploy is one 401 away from the two days it just spent red. Replace the secret and update TOKEN_EXPIRES in this step."
+            exit 1
+          fi
+          if [ "$DAYS_LEFT" -le 30 ]; then
+            echo "FAIL: AETHON_DESKTOP_TOKEN expires in $DAYS_LEFT days ($TOKEN_EXPIRES). Replace it now and update TOKEN_EXPIRES in this step: replaced before it dies costs one paste, and one that dies costs a red deploy nobody connects to a secret."
+            exit 1
+          fi
           SCOPES=$(awk 'BEGIN{IGNORECASE=1} /^x-oauth-scopes:/{sub(/^[^:]*:[ ]*/,""); gsub(/\r/,""); print}' "$HDRS" | tr -d '\n')
           if [ -z "$SCOPES" ]; then
             echo "the token reads aethongroup/aethon-desktop and reports no scope header (a fine-grained token); write access is not proved here and the release cut is what decides it"
