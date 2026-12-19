@@ -180,7 +180,15 @@ jobs:
           # THE FULL SHA, not the short one: actions/checkout treats anything that is not a 40-character
           # sha as a ref name, so `ref: 43db830` asked the runner for `refs/heads/43db830*` and the deploy
           # died at checkout with "git ... failed with exit code 1" (run 50045151311, step 4).
-          ref: 821b7b462e20a2dee5d4c6e307a58aff99f7ed01
+          # Moved on 19 Dec to f93b80d7, the same class a fifth time and the first one that reached production:
+          # eon's own rule began blanking eon.js's RELEASE on 19 Dec (its release number became an output of
+          # the derivation), and the pin's products.json still blanked only VER, so the release cut derived
+          # 0f52b926 for a tree whose own version.json said 7e256f30 and refused to name it - "the tag's id and
+          # the bytes disagree" (site deploy 50532280828, step 17). The site was already live at 1.12.31 with
+          # no web release behind it. f93b80d7 carries eon's RELEASE blank entry; measured on that tree, the
+          # shared rule and eon's own rule both give 7e256f30. A rule a product publishes and the pin's copy of
+          # it are one change, in both directions: this one moved the pin's rule, not id_def.
+          ref: f93b80d73a6271020d89404976f17c63ecd7d79b
           path: pinned
       - uses: actions/setup-node@v4
         with:
