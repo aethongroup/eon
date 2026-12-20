@@ -192,7 +192,10 @@ jobs:
           # compares the pin's blank and skip lists against eon's own tool before this deploy publishes,
           # which is the check that would have refused 50532280828 at step 11 instead of at step 17, after
           # the site was live. The guard has to be in the pin to run from the pin.
-          ref: 18219a212faa0619b92fe60c57ae3d8674db9795
+          # Moved to 4163bf8ca on 20 Dec, because the deploy now ends by dispatching this product's Android cut
+          # and that script has to exist at the pin: pinned tools that predate the step are the same class as
+          # build-id.py at a6d04c85, which could not derive the id the deploy needed.
+          ref: 4163bf8ca8ab588a16714906414fb626ecf45df4
           path: pinned
       - uses: actions/setup-node@v4
         with:
@@ -601,3 +604,26 @@ jobs:
           # The measurement the next person needs, printed on every run rather than rediscovered: how long
           # the chain actually took, and how much of it was the feed run.
           echo "the router resolves the release at $(date -u +%H:%M:%SZ); chain ${TOTAL}s from asking the feed to the rule agreeing"
+
+      # THE APP FOLLOWS THE PAYLOAD, from here, without anyone remembering.
+      #
+      # The rule is months old - every app carries what its web version carries - and it was enforced by memory.
+      # Measured 2026-12-19: the parity check was red on eight runs from 14:17Z to 21:17Z because the site had
+      # moved to 1.12.29 and then 1.12.31 while the newest APK was still 1.12.28, and nothing ended it until a
+      # person cut the APK nineteen minutes after the last red. A check that reds for seven hours is not finding
+      # a bug in the app; it is telling us the rule had no mechanism.
+      #
+      # It runs last, after the site half is proven and the release is published, because the cut refuses a
+      # version the site is not serving: dispatching earlier would only queue a run that must fail. It is not
+      # gated on the /latest rule above, which can be NOT MEASURED and is not a fact about the app.
+      #
+      # The version, versionCode and build stamp come out of this tree's VERSION.json - the file the site was
+      # deployed from - and never from anything typed here. A public release for this version is read first and
+      # stops the step: the app already follows this payload, and most pushes do not move it. The script refuses
+      # by name if this product is not in its table, and prints which of the three outcomes it took.
+      - name: The Android app follows the payload this deploy just made live
+        env:
+          GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
+        run: |
+          set -euo pipefail
+          node pinned/tools/release/dispatch-apk-cut.mjs eon --version-file VERSION.json --tree "${{ github.sha }}"
