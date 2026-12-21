@@ -38,7 +38,7 @@
  * version rule did not run. EON_SERVED_JSON points the read at a file instead of the network, which is what
  * the self-test uses; the run prints that the host was not read whenever it is set.
  *
- *   node tools/derive-build.mjs --selftest     seven cases, hermetic, no network
+ *   node tools/derive-build.mjs --selftest     eight cases, hermetic, no network
  */
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, cpSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -49,7 +49,15 @@ import { contentFingerprint, hashedFiles } from './sync-builds.mjs';
 const root = new URL('../', import.meta.url).pathname;
 const src = root + 'web/public';
 const SELF = new URL(import.meta.url).pathname;
-const HOST = (process.env.EON_HOST || 'https://aethon-eon.pages.dev').replace(/\/$/, '');
+/* NO DEFAULT HOST. Until 2026-12-21 the variable had a fallback that named the live host, so a run with it
+   unset did not stop: it fetched production's own version.json and derived a release number from whatever
+   production happened to be serving. A number derived that way describes production's last deploy, not the
+   bytes in this tree, and the run still exits 0 - which is the shape of every stale verdict this project has
+   had. tools/ci/lint-defaulted-inputs.py failed hygiene on it from 2026-12-19T19:51Z and was right to: it
+   refuses to exempt a default that names a live host, and it reads this comment as text like any other. The
+   variable is required now, the sentence in readServed() says so and says what to set, and a caller that
+   genuinely does not need the host passes --no-host, which prints that the release-number rule did not run. */
+const HOST = String(process.env.EON_HOST || '').replace(/\/$/, '');
 
 const vparse = (v) => {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || ''));
@@ -83,6 +91,16 @@ async function readServed() {
     } catch (e) {
       return { ok: false, why: `${fixture} is not JSON (${String(e.message).split('\n')[0]})` };
     }
+  }
+  if (!HOST) {
+    return {
+      ok: false,
+      why: 'EON_HOST is not set, so which host this build should be ordered against is not known, and this tool '
+        + 'will not guess one - a release number derived from whatever a guessed host happens to serve describes '
+        + "that host's last deploy rather than the bytes in this tree. Set EON_HOST to the host whose version.json "
+        + 'this run should read (for example EON_HOST=https://aethon-eon.pages.dev), or pass --no-host to derive the '
+        + 'id alone, which prints that the release-number rule did not run',
+    };
   }
   const url = HOST + '/version.json';
   try {
@@ -301,7 +319,7 @@ async function selftest() {
   const tmp = [];
   let cases = 0;
   let failed = 0;
-  const CASES = 7;
+  const CASES = 8;
   const check = (name, cond, detail) => {
     if (cond) console.log(`ok    ${name}${detail ? ' (' + detail + ')' : ''}`);
     else { failed++; console.log(`FAIL  ${name}${detail ? ' (' + detail + ')' : ''}`); }
@@ -390,6 +408,19 @@ async function selftest() {
       check('a versionCode raised on its own does not stop the step', r.code === 0 && v.product === '1.12.31', `exit ${r.code}, release ${v.product}`);
       check('and the rule leaves the code exactly as it was', v.versionCode === 11299 && read(dir, 'android/android/app/build.gradle').includes('versionCode 11299'), `code ${v.versionCode}`);
     }
+    /* 7b. NO HOST IS NOT A HOST. Until 2026-12-21 a run with EON_HOST unset quietly read production's own
+       version.json and derived a number from it. A missing input stops the run now, and says which variable
+       and what to set - the lint's first option, not an exemption. */
+    cases++;
+    {
+      const dir = fixture('1.12.30');
+      const r = run(dir, {});
+      const v = versionOf(dir);
+      check('a run with EON_HOST unset stops instead of reading a guessed host', r.code === 3, `exit ${r.code}`);
+      check('and it names the variable and what to set', /EON_HOST/.test(r.out) && /--no-host/.test(r.out), r.out.split('\n')[0]);
+      check('and nothing is written', v.product === '1.12.30' && v.build === '00000000', `release ${v.product}, build ${v.build}`);
+    }
+
     /* 7. an unreadable host is not a pass */
     cases++;
     {
