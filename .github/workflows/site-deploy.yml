@@ -195,7 +195,13 @@ jobs:
           # Moved to 4163bf8ca on 20 Dec, because the deploy now ends by dispatching this product's Android cut
           # and that script has to exist at the pin: pinned tools that predate the step are the same class as
           # build-id.py at a6d04c85, which could not derive the id the deploy needed.
-          ref: 4163bf8ca8ab588a16714906414fb626ecf45df4
+          # Moved to aa69a28 on 21 Dec for the rule table: hub was added to the pin's tools/release/products.json
+          # at that commit, and this deploy's derivation guard compares the rule a product publishes with the rule
+          # the pin's table declares. Until the pin moved, hub published an id_def the pinned table had never heard
+          # of, and the guard refused the deploy with "1 product(s) would be derived by a rule older than the one
+          # they publish: hub" (site deploy 50820536210). A products.json addition is not finished until every
+          # consumer's pin moves.
+          ref: aa69a28c7e3b4f9d410402156a48923fec4edd3f
           path: pinned
       - uses: actions/setup-node@v4
         with:
