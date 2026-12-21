@@ -554,7 +554,19 @@ jobs:
             exit 1
           fi
           echo "web build $BUILD, server $SERVER"
-          ( cd web/public && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/eon-${BUILD}-web.zip" -@ )
+          # THE ZIP IS A FUNCTION OF THE TREE, SO THE CHECKOUT'S CLOCK MUST NOT GET INTO IT.
+          # `zip -X` strips the extra fields, and the sorted file list fixes the order, but the DOS timestamp in
+          # every entry still comes from each file's mtime on disk - and a fresh checkout gives every file the
+          # time it was checked out. So two runs of the same tree produced two different archives, and the
+          # publisher's own guard refused the second: on 2026-12-21 four site deploys in six minutes failed with
+          # "eon-web-vd94bfc1b-s2acb5bf records the same (build, server) pair and carries eon-vd94bfc1b-web.zip
+          # with sha256 c518a63..., while this deploy would put sha256 ec63731... under that name; one pair is one
+          # promise about bytes, so both tags cannot stand". The guard is right; the archive was the liar.
+          # Every mtime is set to one instant before the zip is made, so the same tree gives the same bytes.
+          # This does not resolve the tag that already exists under that pair - that is a decision about which
+          # of the two goes first - but it stops the next one being minted.
+          ( cd web/public && find . -type f -exec touch -t 198001010000 {} + \
+              && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/eon-${BUILD}-web.zip" -@ )
           ls -l "/tmp/eon-${BUILD}-web.zip"
           # Creates or reuses the tag and attaches the zip and its SHA256SUMS.txt. --publish-only leaves the
           # verification to the loop below, because one half of it cannot pass yet: /version/eon/web is the
