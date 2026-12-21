@@ -687,6 +687,14 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
   box-shadow: var(--btn-dp-hi), var(--btn-dp-edge), var(--btn-dp-rest);
 }
 
+/* Ghost (.btn.g) is a deliberate difference: transparent ground, one hairline, no depth.
+   The blanket above matched it through `button` and `.btn` as well as `.btn.g`, so the ghost
+   was carrying the same three layers as the primary - measured 2026-12-21 at 390: .btn.g
+   computed 4 layers while site and Rooms ghosts are flat. */
+.btn.g:not(.d), .btn.g:not(.d):hover:not(:disabled), .btn.g:not(.d):active:not(:disabled) {
+  box-shadow: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :is(button, .btn, .btn.g, .btn.d, .chip, .qc, .ic, .ib, .tab, [role="button"]) {
     transition: box-shadow .01s linear;
