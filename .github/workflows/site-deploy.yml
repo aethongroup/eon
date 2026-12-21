@@ -201,7 +201,10 @@ jobs:
           # of, and the guard refused the deploy with "1 product(s) would be derived by a rule older than the one
           # they publish: hub" (site deploy 50820536210). A products.json addition is not finished until every
           # consumer's pin moves.
-          ref: aa69a28c7e3b4f9d410402156a48923fec4edd3f
+          # Moved from aa69a28 to 1a92b1ab on 21 Dec, because publish-web-release.mjs at aa69a28 does not put
+          # the version in the payload tag - and without it a release whose number moved while the page
+          # stood still cannot name itself, which is what left EON 1.12.34's web row reading 1.12.33.
+          ref: 1a92b1aba8771f31bacfc67931c65f78d114af6d
           path: pinned
       - uses: actions/setup-node@v4
         with:
@@ -537,6 +540,12 @@ jobs:
           # published eon-web-vv9136329-s2acb5bf: a tag with two v's, which the router's family match does
           # not recognise as a version of EON at all, so the publish verified against the previous tag and
           # the release it had just made was invisible to /version/eon/web.
+          # The version joins the payload tag, because a tag made of the build and server alone cannot name a
+          # release whose number moved while the page stood still - EON 1.12.33 to 1.12.34 on 2026-12-21 was
+          # exactly that, and the web row could not follow it. Read from the tree this deploy serves, never typed.
+          VERSION=$(python3 -c "import json;print(json.load(open('web/public/version.json'))['version'])")
+          if [ -z "$VERSION" ]; then echo "FAIL: web/public/version.json names no version, so the payload tag cannot carry one"; exit 1; fi
+          echo "web version $VERSION"
           BUILD=$(python3 pinned/tools/release/build-id.py eon --from-tree web/public)
           BUILD=${BUILD#v}
           SERVER=$(python3 pinned/tools/release/build-id.py eon --server-of web/public)
@@ -554,7 +563,7 @@ jobs:
           # eon-web-v9136329-s2acb5bf, /version/eon/web named it - and the step still went red because
           # /latest still pointed at eon-web-v1.12.11. A publish that worked, reported as a failure, teaches
           # people to ignore the step.
-          node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --zip "/tmp/eon-${BUILD}-web.zip" --publish-only
+          node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --version "$VERSION" --zip "/tmp/eon-${BUILD}-web.zip" --publish-only
           # THE FEED REBUILD WRITES THE /latest RULES, so that is what has to be asked for. The first
           # version of this step dispatched dl-worker-deploy.yml and waited three minutes for /latest to
           # move; it never did, because /latest is a static rule written by the download-page deploy, not by
@@ -576,7 +585,7 @@ jobs:
           # with a timer on it.
           ok=0; rc=0
           for i in $(seq 1 12); do
-            if node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1; then
+            if node pinned/tools/release/publish-web-release.mjs --product eon --build "$BUILD" --server "$SERVER" --version "$VERSION" --verify-only > /tmp/router-catchup.txt 2>&1; then
               rc=0; ok=1; break
             else
               rc=$?
