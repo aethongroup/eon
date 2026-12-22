@@ -26,19 +26,6 @@
 @media(min-width:521px){#eonopen{background-size:234px 260px}}
 @keyframes eonopen-out{0%,97%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}</style>
 <script>window.__datumWantsModal=1;</script>
-<script>/* THE SHELL'S NUMBERS, INTO THE VARIABLES eon.css READS.
-   MainActivity calls this with the window's real insets on every layout change and again once the page
-   has drawn, because the first numbers usually arrive before there is a document to write them into.
-   They are device pixels; this page lays out in CSS pixels, so they are divided by devicePixelRatio
-   here, at the boundary, and nowhere else. --native-sa* then loses to whichever is larger of it and
-   env(safe-area-inset-*) in eon.css - a browser has no push, and a phone without a notch has no env(). */
-window.__aethonInsets=function(i){try{if(!i)return;var d=window.devicePixelRatio||1,r=document.documentElement.style;
-var p=function(v){return Math.max(0,Math.round((Number(v)||0)/d))+'px'};
-if(i.top!=null)r.setProperty('--native-sat',p(i.top));
-if(i.bottom!=null)r.setProperty('--native-sab',p(i.bottom));
-if(i.left!=null)r.setProperty('--native-sal',p(i.left));
-if(i.right!=null)r.setProperty('--native-sar',p(i.right))}catch(e){}};</script>
-
 <meta name="description" content="EON by DATUM: persistent digital entities with identity, memory and governance.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
