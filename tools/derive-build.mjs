@@ -218,18 +218,35 @@ if (explicit) {
 }
 
 /* ---- the writes ---- */
+/* THE NUMBER AND THE ID ARE WRITTEN TOGETHER, AND A RUN THAT CANNOT FINISH PUTS THE TREE BACK.
+ * Measured 2026-12-22: the safe-area page change moved the bytes, this tool stepped 1.12.34 to 1.12.35, and then
+ * set-version.mjs refused because the install floor lives in aethon-desktop and this clone had no copy of it. The
+ * run exited 1 - correctly - but it had already written VERSION.json, so the tree was half-stamped, and the last
+ * thing it printed was "Nothing was published", which reads as a clean stop. A second run finished the job only
+ * because the number was by then already ahead.
+ * Two changes, and they answer the two halves of that: the build id is written in the same pass as the number, so
+ * the normal case is one run; and any failure below restores VERSION.json byte for byte, so a failed run leaves
+ * the tree exactly as it found it and the next run starts from the same place rather than from a half-step. */
+const versionJsonBefore = readFileSync(root + 'VERSION.json', 'utf8');
+const typedBefore = before.build;
+const restoreAndExit = (why) => {
+  writeFileSync(root + 'VERSION.json', versionJsonBefore);
+  console.error(why);
+  console.error('derive-build: the tree is as it was - VERSION.json was restored byte for byte, so this run left nothing behind to re-run around.');
+  process.exit(1);
+};
 if (version !== treeProduct) {
   before.product = version;
+  before.build = fp;
   writeFileSync(root + 'VERSION.json', JSON.stringify(before, null, 2) + '\n');
   /* The copies of the number are set-version's job, in one place: writing them here as well would be the
      second copy of the list that this repository has already been bitten by. It also owns the Android
      versionCode and the floor, which this tool deliberately does not touch. */
   const sv = spawnSync(process.execPath, [root + 'tools/set-version.mjs'], { cwd: root, encoding: 'utf8' });
   if (sv.status !== 0) {
-    console.error(`derive-build: the release number stepped to ${version}, but tools/set-version.mjs could not write the copies:`);
-    console.error(((sv.stdout || '') + (sv.stderr || '')).trim());
-    console.error('derive-build: VERSION.json carries the new number and the copies in the tree do not. Nothing was published.');
-    process.exit(1);
+    restoreAndExit(`derive-build: the release number stepped to ${version}, but tools/set-version.mjs could not write the copies:\n`
+      + ((sv.stdout || '') + (sv.stderr || '')).trim()
+      + '\nCOULD-NOT-RUN rather than a refusal by the tree: a copy of the number could not be written, so nothing here says the release number is wrong.');
   }
   console.log('derive-build: every copy of the release number now reads ' + version);
 }
@@ -249,7 +266,6 @@ for (const [file, re, to] of literals) {
   console.log(`wrote ${file}`);
 }
 
-const typedBefore = before.build;
 before.build = fp;
 /* The note said build was "the web build counter". It is not a counter any more, and a note that still says
    so is how the next person types a number into a derived field. */
