@@ -327,12 +327,16 @@ jobs:
           rm -rf "$STAGE"; mkdir -p "$STAGE"
           # A CLEAN EXPORT OF THE COMMIT BEING DEPLOYED, not the working directory: a stage built from the
           # workspace could carry a file that is not in the commit it is about to name.
-          # NOT NAMED, NEVER AN EMPTY STRING. An empty field reads as a claim that the commit is blank.
-          COMMIT="${GITHUB_SHA:-}"
-          [ -n "$COMMIT" ] || COMMIT="NOT NAMED"
-          # The export is of the commit being deployed; when the commit cannot be named, of the tree this run
-          # checked out - and the document then says NOT NAMED rather than naming a guess.
-          REF="${GITHUB_SHA:-HEAD}"
+          # NOT NAMED, NEVER AN EMPTY STRING, AND NEVER A DEFAULT. GITHUB_SHA is read as it arrives and not
+          # defaulted: a `:-` here would turn a missing commit into a plausible one, which is the failure this
+          # repository's defaulted-inputs check exists to stop. Empty is a real state, and it says NOT NAMED.
+          COMMIT="$GITHUB_SHA"
+          if [ -n "$COMMIT" ]; then
+            REF="$COMMIT"
+          else
+            COMMIT="NOT NAMED"
+            REF=HEAD
+          fi
           git -C "$GITHUB_WORKSPACE" archive "$REF" web/public | tar -x -C "$STAGE" --strip-components=2
           test -s "$STAGE/version.json" || { echo "FAIL: the export carried no version.json, so there is nothing to name the commit in"; exit 1; }
           # THE RULE LIVES IN A FILE SO IT CAN BE TESTED WITHOUT A DEPLOY: tools/stage-commit-field.mjs
@@ -412,8 +416,12 @@ jobs:
             exit 1
           fi
           echo "preview: $PREVIEW"
-          WANT_VERSION=$(node -p "require('./public/version.json').version")
-          WANT_FP=$(node -p "require('./public/version.json').fingerprint")
+          # Read from the stage, which is what the preview is serving. Reading ./public here was the bug this
+          # step's move exposed: after cd "$STAGE" that path does not exist, and the deploy died with
+          # "Cannot find module './public/version.json'" (run 51327207825) - a check that could not read, not
+          # a page that was wrong.
+          WANT_VERSION=$(node -p "require(process.env.EON_STAGE + '/version.json').version")
+          WANT_FP=$(node -p "require(process.env.EON_STAGE + '/version.json').fingerprint")
           WANT_BUILD="${EON_WEB_BUILD:-}"
           if [ -z "$WANT_BUILD" ]; then
             echo "FAIL: the stamp step exported no build id, so nothing would prove the page carries one"
