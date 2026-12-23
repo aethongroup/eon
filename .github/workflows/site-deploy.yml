@@ -308,6 +308,67 @@ jobs:
           # in both directions. A rule it cannot read is exit 3, not a pass.
           node pinned/tools/release/pin-blank-guard.mjs --pin pinned --main /tmp/main-products.json --product eon --repo .
 
+      - name: Stage the bytes that ship, with the commit written into them
+        shell: bash
+        # THE STAGE HONOURS THE RULE ABOVE RATHER THAN REVERSING IT. "A deploy that rewrites the tree it
+        # deploys would hide something" - this does not rewrite the tree. web/public is exported clean at the
+        # commit being deployed, the commit is written only into the copy that is uploaded, and the working
+        # tree is never touched. What it buys is the opposite of hiding: the served document can now be
+        # compared with the tree, and a disagreement is evidence rather than a puzzle. Measured 2026-12-23:
+        # aethon-eon.pages.dev/version.json carried product, version, build, fingerprint, packs and cache -
+        # and nothing that tied it to a tree, because the build id is the content fingerprint, not a commit.
+        run: |
+          set -euo pipefail
+          # ONE ROOT, RESOLVED ONCE, READ BY EVERY STEP THAT NEEDS IT. A path argument swapped in one place
+          # and not another is how a deploy publishes a directory nobody checked.
+          TREE="$GITHUB_WORKSPACE/web/public"
+          STAGE="$RUNNER_TEMP/eon-stage"
+          test -d "$TREE" || { echo "FAIL: the tree this deploy is meant to publish is not at $TREE"; exit 1; }
+          rm -rf "$STAGE"; mkdir -p "$STAGE"
+          # A CLEAN EXPORT OF THE COMMIT BEING DEPLOYED, not the working directory: a stage built from the
+          # workspace could carry a file that is not in the commit it is about to name.
+          # NOT NAMED, NEVER AN EMPTY STRING. An empty field reads as a claim that the commit is blank.
+          COMMIT="${GITHUB_SHA:-}"
+          [ -n "$COMMIT" ] || COMMIT="NOT NAMED"
+          # The export is of the commit being deployed; when the commit cannot be named, of the tree this run
+          # checked out - and the document then says NOT NAMED rather than naming a guess.
+          REF="${GITHUB_SHA:-HEAD}"
+          git -C "$GITHUB_WORKSPACE" archive "$REF" web/public | tar -x -C "$STAGE" --strip-components=2
+          test -s "$STAGE/version.json" || { echo "FAIL: the export carried no version.json, so there is nothing to name the commit in"; exit 1; }
+          # THE RULE LIVES IN A FILE SO IT CAN BE TESTED WITHOUT A DEPLOY: tools/stage-commit-field.mjs
+          # writes the commit, says NOT NAMED when there is none, and refuses a document that lost the field.
+          # tools/tests/stage-commit-field.test.sh holds all five cases. (A heredoc body inside a YAML block
+          # keeps the block's indentation and python reads that as an indent error at top level - the first
+          # version of this step died there, which is why the logic is not inline.)
+          node "$GITHUB_WORKSPACE/tools/stage-commit-field.mjs" --write "$STAGE/version.json" "$COMMIT"
+          node "$GITHUB_WORKSPACE/tools/stage-commit-field.mjs" --check "$STAGE/version.json"
+          # AND NOTHING ELSE MOVED. The stage differs from the committed tree in that one field, or this
+          # deploy is publishing bytes nobody reviewed.
+          set +e
+          diff -r "$TREE" "$STAGE" > "$RUNNER_TEMP/stage.diff" 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 1 ]; then
+            changed=$(grep -cE "^(diff|Only in)" "$RUNNER_TEMP/stage.diff" || true)
+            if [ "$changed" != "1" ] || ! grep -q "version.json" "$RUNNER_TEMP/stage.diff"; then
+              echo "FAIL: the stage differs from the committed tree in more than version.json:"
+              head -20 "$RUNNER_TEMP/stage.diff"
+              exit 1
+            fi
+            echo "the stage differs from the tree in version.json only"
+          elif [ "$rc" -ne 0 ]; then
+            echo "COULD-NOT-RUN: diff exited $rc, so whether the stage matches the tree was not measured"
+            cat "$RUNNER_TEMP/stage.diff"
+            exit 3
+          else
+            echo "FAIL: the stage is byte-identical to the tree, so the commit was never written"
+            exit 1
+          fi
+          # Nothing to commit back: the stage lives in $RUNNER_TEMP, outside the checkout, so the stamped
+          # file cannot reach the repository even by accident. The tree keeps its own version.json.
+          echo "EON_STAGE=$STAGE" >> "$GITHUB_ENV"
+          echo "EON_TREE=$TREE" >> "$GITHUB_ENV"
+
       - name: Deploy, with the Functions beside the site
         shell: bash
         env:
@@ -325,7 +386,10 @@ jobs:
             exit 1
           fi
           echo "ok: deploying to $PROJECT only"
-          cd web
+          # THE STAGE IS WHAT SHIPS. It is the tree plus one field, built and checked by the step above;
+          # nothing below reads the working tree's public/ directory.
+          STAGE="${EON_STAGE:?the stage step did not run, so there is nothing to deploy}"
+          cd "$STAGE"
           # Preview first, verify what it serves, and only then promote to production. A deploy that
           # goes straight to main is the only chance the tree gets to be wrong.
           BRANCH="verify-${GITHUB_SHA::8}"
@@ -337,8 +401,10 @@ jobs:
           # being uncommitted - the first version of this line read the whole tree and recorded a clean
           # deploy as dirty (run 49384961523: commit f81d5980, dirty True, and the record check below
           # refused it). What the record is about is the tree that was uploaded.
-          DIRTY=$([ -z "$(git status --porcelain -- public)" ] && echo false || echo true)
-          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch="$BRANCH" \
+          # Read from the repository, by path, because this step now runs inside the stage rather than
+          # inside web/. The tree that was uploaded is what the record is about, and it is still web/public.
+          DIRTY=$([ -z "$(git -C "$GITHUB_WORKSPACE" status --porcelain -- web/public)" ] && echo false || echo true)
+          npx --yes wrangler@3 pages deploy "$STAGE" --project-name="$PROJECT" --branch="$BRANCH" \
             --commit-hash "$GITHUB_SHA" --commit-dirty="$DIRTY" | tee /tmp/preview.log
           PREVIEW=$(grep -oE "https://[a-z0-9-]+\.${PROJECT}\.pages\.dev" /tmp/preview.log | tail -1)
           if [ -z "$PREVIEW" ]; then
@@ -413,7 +479,7 @@ jobs:
             echo "nothing was promoted"
             exit 1
           fi
-          npx --yes wrangler@3 pages deploy public --project-name="$PROJECT" --branch=main \
+          npx --yes wrangler@3 pages deploy "$STAGE" --project-name="$PROJECT" --branch=main \
             --commit-hash "$GITHUB_SHA" --commit-dirty="$DIRTY" | tee /tmp/promote.log
           # THE ASSERTION THIS DEPLOY WAS MISSING. On a direct upload wrangler compiles a functions/ directory
           # into a Functions bundle and says so; when it finds none it uploads the static files and says
