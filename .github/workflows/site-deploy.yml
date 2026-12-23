@@ -204,7 +204,7 @@ jobs:
           # Moved from aa69a28 to 1a92b1ab on 21 Dec, because publish-web-release.mjs at aa69a28 does not put
           # the version in the payload tag - and without it a release whose number moved while the page
           # stood still cannot name itself, which is what left EON 1.12.34's web row reading 1.12.33.
-          ref: c74cb13c878efcbbc83f1d9a8ae6611c03283974
+          ref: 193a83995bc6cd413098e3215e28e23e963e5f16
           path: pinned
       - uses: actions/setup-node@v4
         with:
