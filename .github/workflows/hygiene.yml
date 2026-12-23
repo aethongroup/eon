@@ -9,6 +9,7 @@ on:
       - 'desktop/**'
       - 'web/**/*.mjs'
       - '.github/workflows/hygiene.yml'
+      - '.github/workflows/site-deploy.yml'
   pull_request:
   schedule:
     - cron: '23 3 * * *'
@@ -229,3 +230,23 @@ jobs:
         run: bash tools/release/feed-rebuild-request-test.sh
       - name: The route check asks for a rebuild, and names it when the feed lags
         run: bash tools/release/wait-for-route-test.sh
+
+  handoff-guard:
+    # The upload's own gate. site-deploy.yml runs tools/handoff-guard.mjs immediately before wrangler, against
+    # the tree and the stage it is about to publish; this job is the case that must fail it, and the assertion
+    # that the wiring is still there. A refusal nobody has watched fire is a refusal that may not work.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: A bad name, a build that is not the file, a missing build and a missing file are all refused
+        run: node tools/handoff-guard.mjs --self-test
+      - name: site-deploy.yml still runs the guard against the tree and the stage, before the upload
+        run: |
+          set -eu
+          grep -q 'handoff-guard.mjs "${EON_TREE:?the stage step did not run}/index.html" "${EON_STAGE:?the stage step did not run}/index.html"' .github/workflows/site-deploy.yml \
+            || { echo "FAIL: site-deploy.yml no longer runs the handoff guard against the tree and the stage"; exit 1; }
+          echo "the guard is wired into site-deploy.yml before the upload"

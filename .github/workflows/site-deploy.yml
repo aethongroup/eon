@@ -385,6 +385,23 @@ jobs:
           echo "EON_STAGE_ROOT=$STAGE" >> "$GITHUB_ENV"
           echo "EON_TREE=$TREE" >> "$GITHUB_ENV"
 
+      - name: The bytes at the door are the bytes the build wrote
+        shell: bash
+        run: |
+          set -euo pipefail
+          # WHY THIS STEP EXISTS
+          # The stage above is a copy: git archive of the commit, plus one field in version.json. Everything
+          # this workflow then checks is a check on the stage, and the upload publishes the stage - but nothing
+          # said the page at the upload path is still the page the build wrote. A renamed copy ("index (3).html"
+          # is the case this guard was written for) or a page rewritten after the stage diff ran would be
+          # uploaded under a name and with bytes no gate had looked at. The guard reads the two files and
+          # refuses on a name that is not a plain *.html, on a missing file at either end, and on any difference
+          # between the build's bytes and the bytes at the door. Exit 0 pass, 1 refuse; it prints why.
+          # The self-test runs first, so the refusal is watched firing in the same run that relies on it: a
+          # guard nobody has seen refuse is a guard nobody knows works.
+          node tools/handoff-guard.mjs --self-test
+          node tools/handoff-guard.mjs "${EON_TREE:?the stage step did not run}/index.html" "${EON_STAGE:?the stage step did not run}/index.html"
+
       - name: Deploy, with the Functions beside the site
         shell: bash
         env:
