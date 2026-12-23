@@ -317,16 +317,20 @@ jobs:
         # compared with the tree, and a disagreement is evidence rather than a puzzle. Measured 2026-12-23:
         # aethon-eon.pages.dev/version.json carried product, version, build, fingerprint, packs and cache -
         # and nothing that tied it to a tree, because the build id is the content fingerprint, not a commit.
+        #
+        # THE STAGE HAS THE SAME SHAPE AS web/: public/ and functions/ side by side. The first version of this
+        # step staged public/ alone and the deploy went out without Functions, so every /api/* route answered
+        # with the app page (run 51327825951) - the exact failure the note at the top of this file records
+        # from 9 December. The shape is part of the deploy, not an implementation detail.
         run: |
           set -euo pipefail
           # ONE ROOT, RESOLVED ONCE, READ BY EVERY STEP THAT NEEDS IT. A path argument swapped in one place
           # and not another is how a deploy publishes a directory nobody checked.
           TREE="$GITHUB_WORKSPACE/web/public"
           STAGE="$RUNNER_TEMP/eon-stage"
+          PUBLIC="$STAGE/public"
           test -d "$TREE" || { echo "FAIL: the tree this deploy is meant to publish is not at $TREE"; exit 1; }
-          rm -rf "$STAGE"; mkdir -p "$STAGE"
-          # A CLEAN EXPORT OF THE COMMIT BEING DEPLOYED, not the working directory: a stage built from the
-          # workspace could carry a file that is not in the commit it is about to name.
+          rm -rf "$STAGE"; mkdir -p "$PUBLIC"
           # NOT NAMED, NEVER AN EMPTY STRING, AND NEVER A DEFAULT. GITHUB_SHA is read as it arrives and not
           # defaulted: a `:-` here would turn a missing commit into a plausible one, which is the failure this
           # repository's defaulted-inputs check exists to stop. Empty is a real state, and it says NOT NAMED.
@@ -337,19 +341,26 @@ jobs:
             COMMIT="NOT NAMED"
             REF=HEAD
           fi
-          git -C "$GITHUB_WORKSPACE" archive "$REF" web/public | tar -x -C "$STAGE" --strip-components=2
-          test -s "$STAGE/version.json" || { echo "FAIL: the export carried no version.json, so there is nothing to name the commit in"; exit 1; }
+          # A CLEAN EXPORT OF THE COMMIT BEING DEPLOYED, not the working directory: a stage built from the
+          # workspace could carry a file that is not in the commit it is about to name.
+          git -C "$GITHUB_WORKSPACE" archive "$REF" web/public | tar -x -C "$STAGE" --strip-components=1
+          if git -C "$GITHUB_WORKSPACE" ls-tree -d --name-only "$REF" web/functions | grep -q .; then
+            git -C "$GITHUB_WORKSPACE" archive "$REF" web/functions | tar -x -C "$STAGE" --strip-components=1
+            echo "the stage carries $(find "$STAGE/functions" -type f | wc -l) function file(s)"
+          else
+            echo "FAIL: the commit being deployed carries no web/functions, so this site's API cannot be served"
+            exit 1
+          fi
+          test -s "$PUBLIC/version.json" || { echo "FAIL: the export carried no version.json, so there is nothing to name the commit in"; exit 1; }
           # THE RULE LIVES IN A FILE SO IT CAN BE TESTED WITHOUT A DEPLOY: tools/stage-commit-field.mjs
           # writes the commit, says NOT NAMED when there is none, and refuses a document that lost the field.
-          # tools/tests/stage-commit-field.test.sh holds all five cases. (A heredoc body inside a YAML block
-          # keeps the block's indentation and python reads that as an indent error at top level - the first
-          # version of this step died there, which is why the logic is not inline.)
-          node "$GITHUB_WORKSPACE/tools/stage-commit-field.mjs" --write "$STAGE/version.json" "$COMMIT"
-          node "$GITHUB_WORKSPACE/tools/stage-commit-field.mjs" --check "$STAGE/version.json"
-          # AND NOTHING ELSE MOVED. The stage differs from the committed tree in that one field, or this
-          # deploy is publishing bytes nobody reviewed.
+          # tools/tests/stage-commit-field.test.sh holds all five cases.
+          node "$GITHUB_WORKSPACE/tools/stage-commit-field.mjs" --write "$PUBLIC/version.json" "$COMMIT"
+          node "$GITHUB_WORKSPACE/tools/stage-commit-field.mjs" --check "$PUBLIC/version.json"
+          # AND NOTHING ELSE MOVED. The stage's public/ differs from the committed tree in that one field, or
+          # this deploy is publishing bytes nobody reviewed.
           set +e
-          diff -r "$TREE" "$STAGE" > "$RUNNER_TEMP/stage.diff" 2>&1
+          diff -r "$TREE" "$PUBLIC" > "$RUNNER_TEMP/stage.diff" 2>&1
           rc=$?
           set -e
           if [ "$rc" -eq 1 ]; then
@@ -370,7 +381,8 @@ jobs:
           fi
           # Nothing to commit back: the stage lives in $RUNNER_TEMP, outside the checkout, so the stamped
           # file cannot reach the repository even by accident. The tree keeps its own version.json.
-          echo "EON_STAGE=$STAGE" >> "$GITHUB_ENV"
+          echo "EON_STAGE=$PUBLIC" >> "$GITHUB_ENV"
+          echo "EON_STAGE_ROOT=$STAGE" >> "$GITHUB_ENV"
           echo "EON_TREE=$TREE" >> "$GITHUB_ENV"
 
       - name: Deploy, with the Functions beside the site
@@ -393,7 +405,10 @@ jobs:
           # THE STAGE IS WHAT SHIPS. It is the tree plus one field, built and checked by the step above;
           # nothing below reads the working tree's public/ directory.
           STAGE="${EON_STAGE:?the stage step did not run, so there is nothing to deploy}"
-          cd "$STAGE"
+          ROOT="${EON_STAGE_ROOT:?the stage step did not run, so there is nothing to deploy}"
+          # cd into the stage ROOT, not the public directory: wrangler compiles ./functions from here, and a
+          # stage without functions beside the site serves its API routes as the app page.
+          cd "$ROOT"
           # Preview first, verify what it serves, and only then promote to production. A deploy that
           # goes straight to main is the only chance the tree gets to be wrong.
           BRANCH="verify-${GITHUB_SHA::8}"
