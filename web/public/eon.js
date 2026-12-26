@@ -34,8 +34,8 @@ var lang=(function(){
   }
   var stored=null; try{stored=localStorage.getItem(LK)}catch(e){}
   if(stored) return stored;
-  var tags=[]; try{tags=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||'en'];}catch(e){tags=['en'];}
-  for(i=0;i<tags.length;i++){ var t2=canon(tags[i]); if(t2) return t2; }
+  /* No device read: EON opens in its fixed default, English (his rule, 2026-12-25). A stored choice
+     above wins over it, and so does a ?lang= link. */
   return 'en';
 })();
 var RTLS=['ar','he','fa','ur','ps','sd','ug','yi','dv'];
