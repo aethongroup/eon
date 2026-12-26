@@ -82,13 +82,11 @@ window.__OAUTH_GOT = (function () {
     d: document.getElementById("d"),
     b: document.getElementById("b")
   };
-  /* The app's own language decides which language leads. Arabic is the product's first language, so a
-     person whose app is Arabic reads the Arabic sentence first and the English one as the smaller line;
-     an English app reads it the other way round. A stored choice wins, then the device language. */
+  /* The app's own language decides which language leads: a stored choice, and otherwise EON's fixed
+     default, English. The device is never read (his rule, 2026-12-25). */
   var LANG = (function () {
     try { var s = localStorage.getItem("eon_lang"); if (s) return String(s).toLowerCase().split("-")[0]; } catch (e) {}
-    var n = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
-    return String(n).toLowerCase().split("-")[0];
+    return "en";
   })();
   var AR = LANG === "ar";
   try { document.documentElement.lang = LANG; document.documentElement.dir = AR ? "rtl" : "ltr"; } catch (e) {}
