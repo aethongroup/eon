@@ -209,7 +209,7 @@ jobs:
           # moved, this deploy ran the older copy: eon's tree stayed at 1.12.36 while the deploy dispatched a cut
           # for 1.12.37 / 11236, and the cut refused before building (the same class as almahdy 1.0.50 against a
           # 1.0.48 tree). A script that writes to the tree is a pin move, which the pin's own moves_when says.
-          ref: e9e828477b21da30e20c7745d486c04e357bf1ac
+          ref: 8463c8f44b03b72786d4058d387516ba10f896f4
           path: pinned
       - uses: actions/setup-node@v4
         with:
