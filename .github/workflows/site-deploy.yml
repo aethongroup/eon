@@ -209,7 +209,13 @@ jobs:
           # moved, this deploy ran the older copy: eon's tree stayed at 1.12.36 while the deploy dispatched a cut
           # for 1.12.37 / 11236, and the cut refused before building (the same class as almahdy 1.0.50 against a
           # 1.0.48 tree). A script that writes to the tree is a pin move, which the pin's own moves_when says.
-          ref: 8463c8f44b03b72786d4058d387516ba10f896f4
+          # Moved to 710e9e1e3 on 28 Dec, because build-id.py at 8463c8f44 slices seven hex while the tree
+          # this deploy publishes carries twelve: the web release cut refused twice (52170196644 at 41729b834
+          # and 52168924125 at 8d30a4d61) with "[web-release] FAIL: the zip's own version.json says build
+          # a76bb431204e, and this deploy would name it va76bb431". content-id.json declared 12 and the
+          # derivation that feeds it still sliced 7; 710e9e1e3 is the commit where every derivation reads the
+          # declaration, so the tag and the bytes agree again.
+          ref: 710e9e1e36ec617838858fbdd1793316534304e3
           path: pinned
       - uses: actions/setup-node@v4
         with:
