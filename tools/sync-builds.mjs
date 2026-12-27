@@ -159,7 +159,13 @@ export function contentFingerprint(src = SRC) {
   for (const rel of hashedFiles(src)) {
     h.update(rel); h.update('\0'); h.update(blankedForHash(rel, fs.readFileSync(path.join(src, rel))));
   }
-  return h.digest('hex').slice(0, 8);
+  /* TWELVE HEX, NOT EIGHT, AND THE ARITHMETIC IS THE REASON. This id's whole job is to say "this package is
+     that page", and the fleet's release notes compare it as a 12-hex content id: gate-common/release-notes.sh
+     refuses anything else with "not a 12-hex content id", which is how EON 1.12.37's cut died in finalize on
+     2026-12-27 with both legs built and green. Eight hex is 32 bits and twelve is 48; with thousands of builds
+     a 32-bit id can collide, and a collision here is a package that matches a page it was never built from.
+     A shorter id is not a different identity space, it is a weaker one. */
+  return h.digest('hex').slice(0, 12);
 }
 /* The packs are the one part of the payload that changes without a marker moving: a sentence fixed in a
    translation leaves eon.js byte-identical and the build id unchanged, so a drift check that reads only
