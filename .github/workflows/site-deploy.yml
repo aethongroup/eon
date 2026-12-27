@@ -204,7 +204,12 @@ jobs:
           # Moved from aa69a28 to 1a92b1ab on 21 Dec, because publish-web-release.mjs at aa69a28 does not put
           # the version in the payload tag - and without it a release whose number moved while the page
           # stood still cannot name itself, which is what left EON 1.12.34's web row reading 1.12.33.
-          ref: 8f76546a36fb5e4138fa8bc53e331732ab8f22bf
+          # Moved to e9e828477 on 27 Dec, because the shared dispatch-apk-cut.mjs at that commit bumps the
+          # product's tree to the version it is about to dispatch, or refuses to dispatch at all. Until the pin
+          # moved, this deploy ran the older copy: eon's tree stayed at 1.12.36 while the deploy dispatched a cut
+          # for 1.12.37 / 11236, and the cut refused before building (the same class as almahdy 1.0.50 against a
+          # 1.0.48 tree). A script that writes to the tree is a pin move, which the pin's own moves_when says.
+          ref: e9e828477b21da30e20c7745d486c04e357bf1ac
           path: pinned
       - uses: actions/setup-node@v4
         with:
