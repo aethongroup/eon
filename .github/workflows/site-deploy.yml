@@ -770,4 +770,12 @@ jobs:
           GH_TOKEN: ${{ secrets.AETHON_DESKTOP_TOKEN }}
         run: |
           set -euo pipefail
-          node pinned/tools/release/dispatch-apk-cut.mjs eon --version-file VERSION.json --tree "${{ github.sha }}"
+          # THE TREE IS AETHON-DESKTOP'S, NOT THIS REPOSITORY'S. "${{ github.sha }}" is a commit in
+          # aethongroup/eon, and the cut reads eon-android-src/android/app/build.gradle out of
+          # aethon-desktop - so the step asked aethon-desktop for a path at a commit it has never had and
+          # answered 404: "COULD-NOT-RUN: eon-android-src/android/app/build.gradle in
+          # aethongroup/aethon-desktop answered HTTP 404 at 28d6f77dbe5ad419cb83e4c1d003b0cb8fd653d6, so
+          # whether the tree the cut builds carries 1.12.38 is unknown. Nothing was dispatched."
+          # (site deploy 52181403873, step 21 - the web release cut above it was green).
+          # The pinned checkout is aethon-desktop, so its HEAD is the commit that file exists at.
+          node pinned/tools/release/dispatch-apk-cut.mjs eon --version-file VERSION.json --tree "$(git -C pinned rev-parse HEAD)"
