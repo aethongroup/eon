@@ -36,7 +36,7 @@ assert.ok(/html\[data-theme=light\][^{]*\{background:#eef8fc\}/.test(html), 'the
   const js = fs.readFileSync(new URL('../public/eon.js', import.meta.url), 'utf8');
   // The legal row comes from the shared account script, which fills one label in the page's active language.
   // A hard-coded pair here is the bug that shows both languages at once, so the guard checks for the slot only.
-  assert.ok(/<footer class="ft"><span data-datum-legal="eon"><\/span><\/footer>/.test(js), 'footer is the shared legal slot for this product');
+  assert.ok(!/data-datum-legal/.test(js), 'no legal slot is left for the shared script to fill: the product carries no privacy or terms row (his rule, 2026-12-12)');
   assert.ok(!/datum-legal\.pages\.dev/.test(js), 'the footer does not hard-code legal URLs of its own');
 }
 

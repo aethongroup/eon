@@ -100,7 +100,7 @@ ok(html.includes(AUTH_HOST + '/datum-account.js'), 'the account script is loaded
 // drawing both languages at once.
 const legalUrls = (js.match(/https:\/\/datum-legal\.pages\.dev[^"'\s]*/g) || []);
 ok(legalUrls.length === 0, 'EON does not hard-code the legal host: ' + legalUrls.join(', '));
-ok(/data-datum-legal="eon"/.test(js), 'the footer hands the legal row to the shared script with the product slug');
+ok(!/data-datum-legal/.test(js), 'no legal row is drawn in the app: the slot the shared script fills is gone (his rule, 2026-12-12)');
 
 // 7. no user-visible AETHON survives: only the plumbing tokens above may contain it
 let stripped = js;
