@@ -1,0 +1,5 @@
+{
+  "_what": "The width of the ?v= cache-buster on asset URLs in this repository's pages.",
+  "_why_here": "The fleet's one declaration is aethon-desktop tools/release/content-id.json, field label_hex. This repository cannot read another repository's file at build time, so the number lives here too and the two must agree. A writer or reader that typed the width instead of reading it is how a correct artifact comes to be refused, or a stale label comes to be skipped in silence: measured 2026-12-29, when aethon-desktop's payload-check.sh typed 8 hex and refused EON's correct 12-hex content id.",
+  "label_hex": 8
+}

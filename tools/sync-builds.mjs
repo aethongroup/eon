@@ -55,6 +55,21 @@ function expected(rel, shim) {
   }
   return buf;
 }
+/* THE LABEL WIDTH IS READ, NOT TYPED. It was 8 in two places in this file until 2026-12-29 - the matcher
+   that reports a stale ?v= and the stamper that writes one - while aethon-desktop's payload-stamp-check
+   typed the same 8 in its own matcher. Writer and reader agreeing by luck is not a rule, and the day one
+   moved the other would have gone on comparing at the old width. tools/label-width.json carries the one
+   number for this repository; a declaration that cannot be read is a refusal, not a guess. */
+const LABEL_HEX = (() => {
+  const f = path.join(path.dirname(fileURLToPath(import.meta.url)), 'label-width.json');
+  let n;
+  try { n = JSON.parse(fs.readFileSync(f, 'utf8')).label_hex; } catch (e) {
+    throw new Error(`tools/label-width.json could not be read (${e.code || e.message}), so the width of a ?v= label is unknown and this run would have to guess it`);
+  }
+  if (!Number.isInteger(n) || n < 4) throw new Error(`tools/label-width.json declares label_hex ${JSON.stringify(n)}, which is not a width, so a ?v= label cannot be judged`);
+  return n;
+})();
+
 /* The service worker's cache name has to change whenever the bytes it caches change. A fixed name means the
    old entries are never deleted, and language packs are served cache-first, so a returning user keeps last
    week's app and every gate reads the server rather than their browser. The name is a content hash, so it
@@ -70,7 +85,7 @@ export function assetVersionMismatches(src = SRC) {
     const [, attr, file, have] = m;
     const f = path.join(src, file.replace(/^\.?\//, ''));
     if (!fs.existsSync(f)) continue;
-    const want = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
+    const want = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, LABEL_HEX);
     if (have !== want) out.push({ attr, file, have, want });
   }
   return out;
@@ -82,7 +97,7 @@ export function stampAssetVersions(src = SRC) {
   html = html.replace(/(src|href)="([^"?]+)\?v=[0-9a-f]+"/g, (m, attr, file) => {
     const f = path.join(src, file.replace(/^\.?\//, ''));
     if (!fs.existsSync(f)) return m;
-    return `${attr}="${file}?v=${crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8)}"`;
+    return `${attr}="${file}?v=${crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, LABEL_HEX)}"`;
   });
   if (html !== before) fs.writeFileSync(indexPath, html);
   return assetVersionMismatches(src).length;
