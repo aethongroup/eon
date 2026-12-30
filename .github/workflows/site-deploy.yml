@@ -215,7 +215,7 @@ jobs:
           # a76bb431204e, and this deploy would name it va76bb431". content-id.json declared 12 and the
           # derivation that feeds it still sliced 7; 710e9e1e3 is the commit where every derivation reads the
           # declaration, so the tag and the bytes agree again.
-          ref: fedc6d410e226d2725572f119f52c6563f35766a
+          ref: 29c8b6cba803b8a1f9d1e4c50e7693ee3bd6c7a0
           path: pinned
       - uses: actions/setup-node@v4
         with:
